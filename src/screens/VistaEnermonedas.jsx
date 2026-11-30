@@ -171,15 +171,21 @@ function ModalCanje({ enermonedas, onCerrar, onExito }) {
   const [seleccionado, setSeleccionado] = useState(null)
   const [canjeando, setCanjeando]       = useState(false)
   const [exitoso, setExitoso]           = useState(false)
+  const [errorCanje, setErrorCanje]       = useState('')
 
   async function confirmar() {
     if (!seleccionado || canjeando) return
     setCanjeando(true)
-    // La lógica real se pasa desde el padre
-    await onExito(seleccionado)
-    setCanjeando(false)
-    setExitoso(true)
-    setTimeout(() => { setExitoso(false); onCerrar() }, 2000)
+    setErrorCanje('')
+    try {
+      await onExito(seleccionado)
+      setExitoso(true)
+      setTimeout(() => { setExitoso(false); onCerrar() }, 2000)
+    } catch (error) {
+      setErrorCanje(error?.message || 'No pudimos procesar el canje. Intenta nuevamente.')
+    } finally {
+      setCanjeando(false)
+    }
   }
 
   return (
@@ -242,7 +248,7 @@ function ModalCanje({ enermonedas, onCerrar, onExito }) {
                     onClick={() => setSeleccionado(p)}
                     style={{
                       width: '100%', borderRadius: 14, padding: '13px 14px',
-                      display: 'flex', alignItems: 'center', gap: 12, border: 'none',
+                      display: 'flex', alignItems: 'center', gap: 12,
                       border: `1.5px solid ${esSel ? GREEN : '#E8EDF2'}`,
                       background: esSel ? 'rgba(91,174,47,0.06)' : '#fff',
                       opacity: disponible ? 1 : 0.45, cursor: disponible ? 'pointer' : 'not-allowed',
@@ -260,6 +266,7 @@ function ModalCanje({ enermonedas, onCerrar, onExito }) {
               })}
             </div>
 
+            {errorCanje && <p role="alert" style={{ color: '#DC2626', fontSize: 12, marginBottom: 10 }}>{errorCanje}</p>}
             <button
               onClick={confirmar}
               disabled={!seleccionado || canjeando}
@@ -298,18 +305,10 @@ export default function VistaEnermonedas({ usuario }) {
   useEffect(() => { cargarDatos() }, [cargarDatos])
 
   async function handleCanje(premio) {
-    const nuevoTotal = perfil.galones_acumulados - premio.enermonedas
-    await supabase.from('perfiles').update({ galones_acumulados: nuevoTotal }).eq('id', usuario.id)
-    await supabase.from('canjes').insert({
-      cliente_id: usuario.id,
-      enermonedas: premio.enermonedas,
-      descripcion: premio.descripcion,
-      estado: 'pendiente',
+    const { error } = await supabase.rpc('solicitar_canje', {
+      p_enermonedas: premio.enermonedas,
     })
-    await supabase.from('notificaciones').insert({
-      usuario_id: usuario.id,
-      mensaje: `🎉 Canje exitoso! Solicitaste ${premio.descripcion} por ${premio.enermonedas} EM.`,
-    })
+    if (error) throw error
     await cargarDatos()
   }
 

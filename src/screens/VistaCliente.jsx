@@ -23,6 +23,26 @@ const REFERIDOS_ACTIVO = () => {
 }
 const VAPID_PUBLIC_KEY = 'BOlOf_QAUrzqYvPTbWA0p-CHzn5TRP737H_It9-oVlJy91rV9rc6dj6_zpFg_cBBLXhlPVQ09Zg3ym7VlT_hiD8'
 
+function obtenerRutaFactura(valor) {
+  if (!valor) return null
+  if (!(valor.startsWith('http://') || valor.startsWith('https://'))) return valor
+  try {
+    const pathname = new URL(valor).pathname
+    const marcador = '/storage/v1/object/public/Facturas/'
+    const indice = pathname.indexOf(marcador)
+    return indice >= 0 ? decodeURIComponent(pathname.slice(indice + marcador.length)) : null
+  } catch { return null }
+}
+
+async function firmarFacturas(lista) {
+  return Promise.all((lista || []).map(async (factura) => {
+    const ruta = obtenerRutaFactura(factura.imagen_url)
+    if (!ruta) return { ...factura, imagen_url: null }
+    const { data, error } = await supabase.storage.from('Facturas').createSignedUrl(ruta, 3600)
+    return { ...factura, imagen_url: error ? null : data?.signedUrl || null }
+  }))
+}
+
 const CSS = `
   @keyframes epSheetIn  { from { transform: translateY(100%); } to { transform: translateY(0); } }
   @keyframes epOverlayIn { from { background: rgba(0,0,0,0); } to { background: rgba(0,0,0,0.55); } }
@@ -82,12 +102,10 @@ async function leerGalonesDeFactura(archivo) {
     reader.onload = async (e) => {
       const base64 = e.target.result.split(',')[1]
       try {
-        const res = await fetch(
-          'https://toyqwvyzdjvfomfomwdl.supabase.co/functions/v1/leer-factura-ocr',
-          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imagenBase64: base64 }) }
-        )
-        const data = await res.json()
-        resolve(data.galones || null)
+        const { data, error } = await supabase.functions.invoke('leer-factura-ocr', {
+          body: { imagenBase64: base64 },
+        })
+        resolve(error ? null : data?.galones || null)
       } catch { resolve(null) }
     }
     reader.readAsDataURL(archivo)
@@ -139,7 +157,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     const { data: p } = await supabase.from('perfiles').select('*').eq('id', usuario.id).single()
     setPerfil(p)
     const { data: f } = await supabase.from('facturas').select('*').eq('cliente_id', usuario.id).order('creado_en', { ascending: false })
-    setFacturas(f || [])
+    setFacturas(await firmarFacturas(f || []))
     const { data: e } = await supabase.from('estaciones').select('id, nombre, ciudad, acumula_puntos').eq('activa', true).eq('ciudad', p?.ciudad || 'Tegucigalpa').order('nombre')
     setEstaciones(e || [])
     const { data: n } = await supabase.from('notificaciones').select('*').eq('usuario_id', usuario.id).order('creado_en', { ascending: false })
@@ -223,36 +241,30 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     navigator.clipboard.writeText(perfil.numero_tarjeta).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2000) })
   }
 
-  async function verificarYPremiarReferido(esLaPrimera) {
-    if (!esLaPrimera || !REFERIDOS_ACTIVO()) return
-    const { data: ref } = await supabase.from('referidos').select('*').eq('referido_id', usuario.id).eq('punto_otorgado', false).single()
-    if (!ref) return
-    const { data: pr } = await supabase.from('perfiles').select('galones_acumulados').eq('id', ref.referidor_id).single()
-    if (pr) {
-      await supabase.from('perfiles').update({ galones_acumulados: (pr.galones_acumulados || 0) + 1 }).eq('id', ref.referidor_id)
-      await supabase.from('referidos').update({ punto_otorgado: true }).eq('id', ref.id)
-    }
-  }
-
   async function handleEnviar() {
     if (!archivo) return
     setSubiendo(true)
     const esLaPrimera = facturas.length === 0
     const nombre = `${usuario.id}/${Date.now()}_${archivo.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
     const { error: errSubida } = await supabase.storage.from('Facturas').upload(nombre, archivo)
-    let imagenUrl = null
-    if (!errSubida) {
-      const { data: u } = supabase.storage.from('Facturas').getPublicUrl(nombre)
-      imagenUrl = u.publicUrl
+    if (errSubida) {
+      alert('No pudimos guardar la imagen de tu factura. Intenta nuevamente.')
+      setSubiendo(false)
+      return
     }
     const { data: facturaData, error: errFactura } = await supabase.from('facturas').insert({
       cliente_id: usuario.id,
       estacion_id: estacionSeleccionada ? parseInt(estacionSeleccionada) : null,
       galones: galones ? parseFloat(galones) : null,
-      imagen_url: imagenUrl, estado: 'pendiente',
+      imagen_url: nombre, estado: 'pendiente',
     }).select().single()
+    if (errFactura) {
+      await supabase.storage.from('Facturas').remove([nombre])
+      alert('La imagen se guardó, pero no pudimos registrar la factura. Intenta nuevamente.')
+      setSubiendo(false)
+      return
+    }
     if (!errFactura) {
-      await verificarYPremiarReferido(esLaPrimera)
       setGalones(''); setArchivo(null); setArchivoPreview(null)
       setEstacionSeleccionada(''); setOcrResultado(null)
       setEnviado(true); setTimeout(() => setEnviado(false), 2500)

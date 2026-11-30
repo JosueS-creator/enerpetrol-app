@@ -21,6 +21,26 @@ const REFERIDOS_ACTIVO = () => {
 }
 
 const CARA_EMOJI = { malo: '😞', regular: '😐', bueno: '😊', excelente: '🤩' }
+
+function obtenerRutaFactura(valor) {
+  if (!valor) return null
+  if (!(valor.startsWith('http://') || valor.startsWith('https://'))) return valor
+  try {
+    const pathname = new URL(valor).pathname
+    const marcador = '/storage/v1/object/public/Facturas/'
+    const indice = pathname.indexOf(marcador)
+    return indice >= 0 ? decodeURIComponent(pathname.slice(indice + marcador.length)) : null
+  } catch { return null }
+}
+
+async function firmarFacturas(lista) {
+  return Promise.all((lista || []).map(async (factura) => {
+    const ruta = obtenerRutaFactura(factura.imagen_url)
+    if (!ruta) return { ...factura, imagen_url: null }
+    const { data, error } = await supabase.storage.from('Facturas').createSignedUrl(ruta, 3600)
+    return { ...factura, imagen_url: error ? null : data?.signedUrl || null }
+  }))
+}
 const CARA_COLOR = { malo: '#EF4444', regular: '#F59E0B', bueno: '#3B82F6', excelente: '#5BAE2F' }
 
 export default function VistaAdmin() {
@@ -58,7 +78,7 @@ export default function VistaAdmin() {
       .from('facturas')
       .select('*, perfiles(nombre, numero_tarjeta, ciudad)')
       .order('creado_en', { ascending: false })
-    if (!error) setFacturas(data || [])
+    if (!error) setFacturas(await firmarFacturas(data || []))
     const { data: listosCanje } = await supabase
       .from('perfiles')
       .select('nombre, numero_tarjeta, galones_acumulados')
@@ -153,17 +173,10 @@ export default function VistaAdmin() {
 
   async function verificarYPremiarReferido(clienteId, esLaPrimeraFactura) {
     if (!esLaPrimeraFactura || !REFERIDOS_ACTIVO()) return
-    const { data: referido } = await supabase
-      .from('referidos').select('*')
-      .eq('referido_id', clienteId).eq('punto_otorgado', false).single()
-    if (!referido) return
-    const { data: perfilReferidor } = await supabase
-      .from('perfiles').select('galones_acumulados, nombre, excluido_referidos')
-      .eq('id', referido.referidor_id).single()
-    if (!perfilReferidor || perfilReferidor.excluido_referidos) return
-    await supabase.from('perfiles').update({ galones_acumulados: (perfilReferidor.galones_acumulados || 0) + 1 }).eq('id', referido.referidor_id)
-    await supabase.from('referidos').update({ punto_otorgado: true }).eq('id', referido.id)
-    await supabase.from('notificaciones').insert({ usuario_id: referido.referidor_id, mensaje: '🎉 Recibiste 1 Enermoneda por un referido exitoso! Gracias por recomendar Enerpetrol.' })
+    const { error } = await supabase.rpc('premiar_referido_tras_factura', {
+      p_cliente_id: clienteId,
+    })
+    if (error) console.error('No se pudo procesar el premio por referido:', error.message)
   }
 
   async function resolver(facturaId, clienteId, galonesOriginales, nuevoEstado, razon) {
