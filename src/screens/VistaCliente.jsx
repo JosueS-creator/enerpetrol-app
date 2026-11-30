@@ -82,9 +82,20 @@ async function leerGalonesDeFactura(archivo) {
     reader.onload = async (e) => {
       const base64 = e.target.result.split(',')[1]
       try {
+        const { data: sessionData } = await supabase.auth.getSession()
+        const accessToken = sessionData?.session?.access_token
+        if (!accessToken) return resolve(null)
         const res = await fetch(
           'https://toyqwvyzdjvfomfomwdl.supabase.co/functions/v1/leer-factura-ocr',
-          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imagenBase64: base64 }) }
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${accessToken}`,
+              'apikey': 'sb_publishable_pHiXCGJGadzvjV-uPGXDiw_yEqdc',
+            },
+            body: JSON.stringify({ imagenBase64: base64 }),
+          }
         )
         const data = await res.json()
         resolve(data.galones || null)
