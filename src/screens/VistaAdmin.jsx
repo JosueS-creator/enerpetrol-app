@@ -23,6 +23,16 @@ const REFERIDOS_ACTIVO = () => {
 const CARA_EMOJI = { malo: '😞', regular: '😐', bueno: '😊', excelente: '🤩' }
 const CARA_COLOR = { malo: '#EF4444', regular: '#F59E0B', bueno: '#3B82F6', excelente: '#5BAE2F' }
 
+
+function obtenerRutaFactura(valor) {
+  if (!valor) return null
+  const markers = ['/object/public/Facturas/', '/object/sign/Facturas/']
+  for (const marker of markers) {
+    const index = valor.indexOf(marker)
+    if (index >= 0) return decodeURIComponent(valor.slice(index + marker.length).split('?')[0])
+  }
+  return valor.startsWith('http://') || valor.startsWith('https://') ? null : valor
+}
 export default function VistaAdmin() {
   const [ciudadSeleccionada, setCiudadSeleccionada] = useState('Tegucigalpa')
   const [facturas, setFacturas] = useState([])
@@ -58,7 +68,19 @@ export default function VistaAdmin() {
       .from('facturas')
       .select('*, perfiles(nombre, numero_tarjeta, ciudad)')
       .order('creado_en', { ascending: false })
-    if (!error) setFacturas(data || [])
+    if (!error) {
+      const lista = data || []
+      const rutas = [...new Set(lista.map((factura) => obtenerRutaFactura(factura.imagen_url)).filter(Boolean))]
+      let urlsFirmadas = {}
+      if (rutas.length) {
+        const { data: firmadas } = await supabase.storage.from('Facturas').createSignedUrls(rutas, 3600)
+        urlsFirmadas = Object.fromEntries((firmadas || []).map((item) => [item.path, item.signedUrl]))
+      }
+      setFacturas(lista.map((factura) => ({
+        ...factura,
+        imagen_url_firmada: urlsFirmadas[obtenerRutaFactura(factura.imagen_url)] || null,
+      })))
+    }
     const { data: listosCanje } = await supabase
       .from('perfiles')
       .select('nombre, numero_tarjeta, galones_acumulados')
@@ -614,10 +636,10 @@ export default function VistaAdmin() {
                             style={{ borderColor: BORDER, color: NAVY }} placeholder="0.0" step="0.01" />
                         </div>
                       </div>
-                      {f.imagen_url ? (
-                        <a href={f.imagen_url} target="_blank" rel="noopener noreferrer"
+                      {f.imagen_url_firmada ? (
+                        <a href={f.imagen_url_firmada} target="_blank" rel="noopener noreferrer"
                           className="w-12 h-12 rounded-lg border overflow-hidden flex-shrink-0" style={{ borderColor: BORDER }}>
-                          <img src={f.imagen_url} alt="Factura" className="w-full h-full object-cover" />
+                          <img src={f.imagen_url_firmada} alt="Factura" className="w-full h-full object-cover" />
                         </a>
                       ) : (
                         <div className="w-12 h-12 rounded-lg border flex items-center justify-center flex-shrink-0" style={{ background: '#F7F8FA', borderColor: BORDER }}>
@@ -684,8 +706,8 @@ export default function VistaAdmin() {
                             </div>
                           )}
                           {f.imagen_url && (
-                            <a href={f.imagen_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2">
-                              <img src={f.imagen_url} alt="Factura" className="rounded-lg object-cover"
+                            <a href={f.imagen_url_firmada} target="_blank" rel="noopener noreferrer" className="inline-block mt-2">
+                              <img src={f.imagen_url_firmada} alt="Factura" className="rounded-lg object-cover"
                                 style={{ width: 48, height: 48, border: `1px solid ${BORDER}` }} />
                             </a>
                           )}
