@@ -21,7 +21,7 @@ const REFERIDOS_ACTIVO = () => {
   const ahora = new Date()
   return ahora >= new Date('2026-07-01') && ahora <= new Date('2026-08-15T23:59:59')
 }
-const VAPID_PUBLIC_KEY = 'BLHvv96snrThp3nrRIs2_KmpZiGULi2gLa8XIjJSk7qHCKfWTJml9zEjDxlTox-oQ9P4p_o8wHeRHCvZZUvPwEw'
+const VAPID_PUBLIC_KEY = 'BIoKfzUEtoA6YmeQpg1SVxJPgMvfgz2F2sLo6Q4xYS3-pRguyYDCZumLaS4Ha5NrL3vVd206zP_vuKkzC5YSSMs'
 
 function clavePushActual(subscription) {
   const actual = subscription?.options?.applicationServerKey
