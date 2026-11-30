@@ -171,15 +171,21 @@ function ModalCanje({ enermonedas, onCerrar, onExito }) {
   const [seleccionado, setSeleccionado] = useState(null)
   const [canjeando, setCanjeando]       = useState(false)
   const [exitoso, setExitoso]           = useState(false)
+  const [errorCanje, setErrorCanje]       = useState('')
 
   async function confirmar() {
     if (!seleccionado || canjeando) return
     setCanjeando(true)
-    // La lógica real se pasa desde el padre
-    await onExito(seleccionado)
-    setCanjeando(false)
-    setExitoso(true)
-    setTimeout(() => { setExitoso(false); onCerrar() }, 2000)
+    setErrorCanje('')
+    try {
+      await onExito(seleccionado)
+      setExitoso(true)
+      setTimeout(() => { setExitoso(false); onCerrar() }, 2000)
+    } catch (error) {
+      setErrorCanje(error?.message || 'No fue posible procesar el canje. Inténtalo nuevamente.')
+    } finally {
+      setCanjeando(false)
+    }
   }
 
   return (
@@ -260,6 +266,7 @@ function ModalCanje({ enermonedas, onCerrar, onExito }) {
               })}
             </div>
 
+            {errorCanje && <p role="alert" style={{ color: '#DC2626', fontSize: 12, marginBottom: 10 }}>{errorCanje}</p>}
             <button
               onClick={confirmar}
               disabled={!seleccionado || canjeando}
@@ -298,18 +305,11 @@ export default function VistaEnermonedas({ usuario }) {
   useEffect(() => { cargarDatos() }, [cargarDatos])
 
   async function handleCanje(premio) {
-    const nuevoTotal = perfil.galones_acumulados - premio.enermonedas
-    await supabase.from('perfiles').update({ galones_acumulados: nuevoTotal }).eq('id', usuario.id)
-    await supabase.from('canjes').insert({
-      cliente_id: usuario.id,
-      enermonedas: premio.enermonedas,
-      descripcion: premio.descripcion,
-      estado: 'pendiente',
+    const { data, error } = await supabase.rpc('solicitar_canje_enermonedas', {
+      p_enermonedas: premio.enermonedas,
     })
-    await supabase.from('notificaciones').insert({
-      usuario_id: usuario.id,
-      mensaje: `🎉 Canje exitoso! Solicitaste ${premio.descripcion} por ${premio.enermonedas} EM.`,
-    })
+    if (error) throw error
+    if (!data?.canje_id) throw new Error('El servidor no confirmó el canje.')
     await cargarDatos()
   }
 
