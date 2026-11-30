@@ -208,13 +208,18 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
       const anterior = await reg.pushManager.getSubscription()
       if (anterior && !clavePushActual(anterior)) {
         const endpointAnterior = anterior.endpoint
+        const cancelada = await anterior.unsubscribe()
+        if (!cancelada && await reg.pushManager.getSubscription()) {
+          throw new Error('No se pudo cancelar la suscripción anterior.')
+        }
+
         const { error: errorEliminar } = await supabase.from('push_subscriptions').delete()
           .eq('usuario_id', usuario.id)
           .eq('endpoint', endpointAnterior)
-        if (errorEliminar) throw errorEliminar
-
-        const cancelada = await anterior.unsubscribe()
-        if (!cancelada) throw new Error('No se pudo cancelar la suscripción anterior.')
+        if (errorEliminar) {
+          console.error('La suscripción del navegador se canceló, pero no se pudo limpiar su registro anterior:', errorEliminar)
+          throw new Error('Se canceló la suscripción anterior, pero no se pudo actualizar el registro. Inténtalo de nuevo.')
+        }
       }
       const sub = clavePushActual(anterior)
         ? anterior
