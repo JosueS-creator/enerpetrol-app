@@ -25,7 +25,7 @@ const VAPID_PUBLIC_KEY = 'BOlOf_QAUrzqYvPTbWA0p-CHzn5TRP737H_It9-oVlJy91rV9rc6dj
 
 function obtenerRutaFactura(valor) {
   if (!valor) return null
-  if (!/^https?:\\/\\//i.test(valor)) return valor
+  if (!(valor.startsWith('http://') || valor.startsWith('https://'))) return valor
   try {
     const pathname = new URL(valor).pathname
     const marcador = '/storage/v1/object/public/Facturas/'
