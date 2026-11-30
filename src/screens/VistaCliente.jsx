@@ -21,7 +21,22 @@ const REFERIDOS_ACTIVO = () => {
   const ahora = new Date()
   return ahora >= new Date('2026-07-01') && ahora <= new Date('2026-08-15T23:59:59')
 }
-const VAPID_PUBLIC_KEY = 'BOlOf_QAUrzqYvPTbWA0p-CHzn5TRP737H_It9-oVlJy91rV9rc6dj6_zpFg_cBBLXhlPVQ09Zg3ym7VlT_hiD8'
+const VAPID_PUBLIC_KEY = 'BLHvv96snrThp3nrRIs2_KmpZiGULi2gLa8XIjJSk7qHCKfWTJml9zEjDxlTox-oQ9P4p_o8wHeRHCvZZUvPwEw'
+
+function clavePushActual(subscription) {
+  const actual = subscription?.options?.applicationServerKey
+  if (!actual) return false
+  const esperada = urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+  const recibida = new Uint8Array(actual)
+  return recibida.length === esperada.length && recibida.every((byte, index) => byte === esperada[index])
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0))
+}
 
 function obtenerRutaFactura(valor) {
   if (!valor) return null
@@ -165,7 +180,8 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
         const reg = await navigator.serviceWorker.ready
-        setNotifActivadas(!!(await reg.pushManager.getSubscription()))
+        const suscripcion = await reg.pushManager.getSubscription()
+        setNotifActivadas(clavePushActual(suscripcion))
       }
     } catch {}
     setCargando(false)
@@ -184,9 +200,23 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     try {
       if ((await Notification.requestPermission()) !== 'granted') { setActivandoNotif(false); return }
       const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY })
+      const anterior = await reg.pushManager.getSubscription()
+      if (anterior && !clavePushActual(anterior)) {
+        const endpointAnterior = anterior.endpoint
+        await anterior.unsubscribe()
+        await supabase.from('push_subscriptions').delete()
+          .eq('usuario_id', usuario.id)
+          .eq('endpoint', endpointAnterior)
+      }
+      const sub = clavePushActual(anterior)
+        ? anterior
+        : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) })
       const { endpoint, keys } = sub.toJSON()
-      await supabase.from('push_subscriptions').upsert({ usuario_id: usuario.id, endpoint, p256dh: keys.p256dh, auth: keys.auth }, { onConflict: 'usuario_id,endpoint' })
+      const { error } = await supabase.from('push_subscriptions').upsert(
+        { usuario_id: usuario.id, endpoint, p256dh: keys.p256dh, auth: keys.auth },
+        { onConflict: 'usuario_id,endpoint' }
+      )
+      if (error) throw error
       setNotifActivadas(true)
     } catch {}
     setActivandoNotif(false)
