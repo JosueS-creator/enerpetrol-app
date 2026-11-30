@@ -206,19 +206,11 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
       }
       const reg = await navigator.serviceWorker.ready
       const anterior = await reg.pushManager.getSubscription()
-      if (anterior && !clavePushActual(anterior)) {
-        const endpointAnterior = anterior.endpoint
+      const endpointAnterior = anterior && !clavePushActual(anterior) ? anterior.endpoint : null
+      if (endpointAnterior) {
         const cancelada = await anterior.unsubscribe()
         if (!cancelada && await reg.pushManager.getSubscription()) {
           throw new Error('No se pudo cancelar la suscripción anterior.')
-        }
-
-        const { error: errorEliminar } = await supabase.from('push_subscriptions').delete()
-          .eq('usuario_id', usuario.id)
-          .eq('endpoint', endpointAnterior)
-        if (errorEliminar) {
-          console.error('La suscripción del navegador se canceló, pero no se pudo limpiar su registro anterior:', errorEliminar)
-          throw new Error('Se canceló la suscripción anterior, pero no se pudo actualizar el registro. Inténtalo de nuevo.')
         }
       }
       const sub = clavePushActual(anterior)
@@ -234,6 +226,16 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
       )
       if (errorGuardar) throw errorGuardar
       setNotifActivadas(true)
+
+      if (endpointAnterior && endpointAnterior !== endpoint) {
+        const { error: errorEliminarAnterior } = await supabase.from('push_subscriptions').delete()
+          .eq('usuario_id', usuario.id)
+          .eq('endpoint', endpointAnterior)
+        if (errorEliminarAnterior) {
+          console.error('Notificaciones activadas, pero no se pudo limpiar el registro anterior:', errorEliminarAnterior)
+          setErrorNotif('Las notificaciones están activadas, pero quedó pendiente limpiar un registro anterior.')
+        }
+      }
     } catch (error) {
       console.error('No se pudieron activar las notificaciones:', error)
       setNotifActivadas(false)
