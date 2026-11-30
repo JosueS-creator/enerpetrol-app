@@ -94,6 +94,16 @@ async function leerGalonesDeFactura(archivo) {
   })
 }
 
+
+function obtenerRutaFactura(valor) {
+  if (!valor) return null
+  const markers = ['/object/public/Facturas/', '/object/sign/Facturas/']
+  for (const marker of markers) {
+    const index = valor.indexOf(marker)
+    if (index >= 0) return decodeURIComponent(valor.slice(index + marker.length).split('?')[0])
+  }
+  return valor.startsWith('http://') || valor.startsWith('https://') ? null : valor
+}
 export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   const [pasoActual, setPasoActual] = useState(() => {
     const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
@@ -139,7 +149,17 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     const { data: p } = await supabase.from('perfiles').select('*').eq('id', usuario.id).single()
     setPerfil(p)
     const { data: f } = await supabase.from('facturas').select('*').eq('cliente_id', usuario.id).order('creado_en', { ascending: false })
-    setFacturas(f || [])
+    const listaFacturas = f || []
+    const rutasFacturas = [...new Set(listaFacturas.map((factura) => obtenerRutaFactura(factura.imagen_url)).filter(Boolean))]
+    let urlsFirmadas = {}
+    if (rutasFacturas.length) {
+      const { data: firmadas } = await supabase.storage.from('Facturas').createSignedUrls(rutasFacturas, 3600)
+      urlsFirmadas = Object.fromEntries((firmadas || []).map((item) => [item.path, item.signedUrl]))
+    }
+    setFacturas(listaFacturas.map((factura) => ({
+      ...factura,
+      imagen_url_firmada: urlsFirmadas[obtenerRutaFactura(factura.imagen_url)] || null,
+    })))
     const { data: e } = await supabase.from('estaciones').select('id, nombre, ciudad, acumula_puntos').eq('activa', true).eq('ciudad', p?.ciudad || 'Tegucigalpa').order('nombre')
     setEstaciones(e || [])
     const { data: n } = await supabase.from('notificaciones').select('*').eq('usuario_id', usuario.id).order('creado_en', { ascending: false })
@@ -240,11 +260,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     const esLaPrimera = facturas.length === 0
     const nombre = `${usuario.id}/${Date.now()}_${archivo.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
     const { error: errSubida } = await supabase.storage.from('Facturas').upload(nombre, archivo)
-    let imagenUrl = null
-    if (!errSubida) {
-      const { data: u } = supabase.storage.from('Facturas').getPublicUrl(nombre)
-      imagenUrl = u.publicUrl
-    }
+    const imagenUrl = errSubida ? null : nombre
     const { data: facturaData, error: errFactura } = await supabase.from('facturas').insert({
       cliente_id: usuario.id,
       estacion_id: estacionSeleccionada ? parseInt(estacionSeleccionada) : null,
