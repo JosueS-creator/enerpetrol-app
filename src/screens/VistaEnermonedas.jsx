@@ -305,10 +305,11 @@ export default function VistaEnermonedas({ usuario }) {
   useEffect(() => { cargarDatos() }, [cargarDatos])
 
   async function handleCanje(premio) {
-    const { error } = await supabase.rpc('solicitar_canje', {
+    const { data, error } = await supabase.rpc('solicitar_canje_enermonedas', {
       p_enermonedas: premio.enermonedas,
     })
     if (error) throw error
+    if (!data?.canje_id) throw new Error('El servidor no confirmó el canje.')
     await cargarDatos()
   }
 
