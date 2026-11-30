@@ -153,6 +153,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   const [copiado,              setCopiado]              = useState(false)
   const [notifActivadas,       setNotifActivadas]       = useState(false)
   const [activandoNotif,       setActivandoNotif]       = useState(false)
+  const [errorNotif,           setErrorNotif]           = useState('')
   const [leyendoOCR,           setLeyendoOCR]           = useState(false)
   const [ocrResultado,         setOcrResultado]         = useState(null)
   const [mostrarSheet,         setMostrarSheet]         = useState(false)
@@ -197,29 +198,44 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
 
   async function activarNotificaciones() {
     setActivandoNotif(true)
+    setErrorNotif('')
     try {
-      if ((await Notification.requestPermission()) !== 'granted') { setActivandoNotif(false); return }
+      if ((await Notification.requestPermission()) !== 'granted') {
+        setErrorNotif('Necesitas permitir las notificaciones en tu navegador para activarlas.')
+        return
+      }
       const reg = await navigator.serviceWorker.ready
       const anterior = await reg.pushManager.getSubscription()
       if (anterior && !clavePushActual(anterior)) {
         const endpointAnterior = anterior.endpoint
-        await anterior.unsubscribe()
-        await supabase.from('push_subscriptions').delete()
+        const { error: errorEliminar } = await supabase.from('push_subscriptions').delete()
           .eq('usuario_id', usuario.id)
           .eq('endpoint', endpointAnterior)
+        if (errorEliminar) throw errorEliminar
+
+        const cancelada = await anterior.unsubscribe()
+        if (!cancelada) throw new Error('No se pudo cancelar la suscripción anterior.')
       }
       const sub = clavePushActual(anterior)
         ? anterior
         : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) })
       const { endpoint, keys } = sub.toJSON()
-      const { error } = await supabase.from('push_subscriptions').upsert(
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        throw new Error('El navegador devolvió una suscripción incompleta.')
+      }
+      const { error: errorGuardar } = await supabase.from('push_subscriptions').upsert(
         { usuario_id: usuario.id, endpoint, p256dh: keys.p256dh, auth: keys.auth },
         { onConflict: 'usuario_id,endpoint' }
       )
-      if (error) throw error
+      if (errorGuardar) throw errorGuardar
       setNotifActivadas(true)
-    } catch {}
-    setActivandoNotif(false)
+    } catch (error) {
+      console.error('No se pudieron activar las notificaciones:', error)
+      setNotifActivadas(false)
+      setErrorNotif('No pudimos activar las notificaciones. Comprueba tu conexión y los permisos del navegador e inténtalo de nuevo.')
+    } finally {
+      setActivandoNotif(false)
+    }
   }
 
   async function marcarLeida(id) {
@@ -661,6 +677,11 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
             <Bell size={16} style={{ color: NAVY }} />
             {activandoNotif ? 'Activando...' : 'Activar notificaciones'}
           </button>
+        )}
+        {errorNotif && (
+          <p role="alert" className="text-xs text-center mb-3" style={{ color: '#DC2626' }}>
+            {errorNotif}
+          </p>
         )}
 
         {notificaciones.length > 0 && (
