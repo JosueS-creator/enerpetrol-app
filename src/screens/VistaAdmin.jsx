@@ -24,7 +24,7 @@ const CARA_EMOJI = { malo: '😞', regular: '😐', bueno: '😊', excelente: '�
 
 function obtenerRutaFactura(valor) {
   if (!valor) return null
-  if (!/^https?:\\/\\//i.test(valor)) return valor
+  if (!(valor.startsWith('http://') || valor.startsWith('https://'))) return valor
   try {
     const pathname = new URL(valor).pathname
     const marcador = '/storage/v1/object/public/Facturas/'
