@@ -22,7 +22,22 @@ const REFERIDOS_ACTIVO = () => {
   const ahora = new Date()
   return ahora >= new Date('2026-07-01') && ahora <= new Date('2026-08-15T23:59:59')
 }
-const VAPID_PUBLIC_KEY = 'BOlOf_QAUrzqYvPTbWA0p-CHzn5TRP737H_It9-oVlJy91rV9rc6dj6_zpFg_cBBLXhlPVQ09Zg3ym7VlT_hiD8'
+const VAPID_PUBLIC_KEY = 'BIoKfzUEtoA6YmeQpg1SVxJPgMvfgz2F2sLo6Q4xYS3-pRguyYDCZumLaS4Ha5NrL3vVd206zP_vuKkzC5YSSMs'
+
+function clavePushActual(subscription) {
+  const actual = subscription?.options?.applicationServerKey
+  if (!actual) return false
+  const esperada = urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+  const recibida = new Uint8Array(actual)
+  return recibida.length === esperada.length && recibida.every((byte, index) => byte === esperada[index])
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0))
+}
 
 async function firmarFacturas(lista) {
   return Promise.all((lista || []).map(async (factura) => {
@@ -143,6 +158,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   const [copiado,              setCopiado]              = useState(false)
   const [notifActivadas,       setNotifActivadas]       = useState(false)
   const [activandoNotif,       setActivandoNotif]       = useState(false)
+  const [errorNotif,           setErrorNotif]           = useState('')
   const [leyendoOCR,           setLeyendoOCR]           = useState(false)
   const [ocrResultado,         setOcrResultado]         = useState(null)
   const [errorFactura,         setErrorFactura]         = useState('')
@@ -171,7 +187,8 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
         const reg = await navigator.serviceWorker.ready
-        setNotifActivadas(!!(await reg.pushManager.getSubscription()))
+        const suscripcion = await reg.pushManager.getSubscription()
+        setNotifActivadas(clavePushActual(suscripcion))
       }
     } catch {}
     setCargando(false)
@@ -187,15 +204,72 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
 
   async function activarNotificaciones() {
     setActivandoNotif(true)
+    setErrorNotif('')
+    let endpointAnterior = null
+    let anteriorCancelada = false
     try {
-      if ((await Notification.requestPermission()) !== 'granted') { setActivandoNotif(false); return }
+      if ((await Notification.requestPermission()) !== 'granted') {
+        setErrorNotif('Necesitas permitir las notificaciones en tu navegador para activarlas.')
+        return
+      }
       const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY })
+      const anterior = await reg.pushManager.getSubscription()
+      endpointAnterior = anterior && !clavePushActual(anterior) ? anterior.endpoint : null
+      if (endpointAnterior) {
+        const cancelada = await anterior.unsubscribe()
+        const suscripcionRestante = await reg.pushManager.getSubscription()
+        if (!cancelada && suscripcionRestante) {
+          throw new Error('No se pudo cancelar la suscripción anterior.')
+        }
+        anteriorCancelada = !suscripcionRestante
+      }
+      const sub = clavePushActual(anterior)
+        ? anterior
+        : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) })
       const { endpoint, keys } = sub.toJSON()
-      await supabase.from('push_subscriptions').upsert({ usuario_id: usuario.id, endpoint, p256dh: keys.p256dh, auth: keys.auth }, { onConflict: 'usuario_id,endpoint' })
+      if (!endpoint || !keys?.p256dh || !keys?.auth) {
+        throw new Error('El navegador devolvió una suscripción incompleta.')
+      }
+      const { error: errorGuardar } = await supabase.from('push_subscriptions').upsert(
+        { usuario_id: usuario.id, endpoint, p256dh: keys.p256dh, auth: keys.auth },
+        { onConflict: 'usuario_id,endpoint' }
+      )
+      if (errorGuardar) throw errorGuardar
       setNotifActivadas(true)
-    } catch {}
-    setActivandoNotif(false)
+
+      if (endpointAnterior && endpointAnterior !== endpoint) {
+        const { error: errorEliminarAnterior } = await supabase.from('push_subscriptions').delete()
+          .eq('usuario_id', usuario.id)
+          .eq('endpoint', endpointAnterior)
+        if (errorEliminarAnterior) {
+          console.error('Notificaciones activadas, pero no se pudo limpiar el registro anterior:', errorEliminarAnterior)
+          setErrorNotif('Las notificaciones están activadas, pero quedó pendiente limpiar un registro anterior.')
+        }
+      }
+    } catch (error) {
+      console.error('No se pudieron activar las notificaciones:', error)
+      setNotifActivadas(false)
+      let limpiezaPendiente = false
+      if (endpointAnterior && anteriorCancelada) {
+        try {
+          const { error: errorEliminarAnterior } = await supabase.from('push_subscriptions').delete()
+            .eq('usuario_id', usuario.id)
+            .eq('endpoint', endpointAnterior)
+          if (errorEliminarAnterior) {
+            limpiezaPendiente = true
+            console.error('No se pudo limpiar el registro de la suscripción anterior:', errorEliminarAnterior)
+          }
+        } catch (errorLimpieza) {
+          limpiezaPendiente = true
+          console.error('No se pudo limpiar el registro de la suscripción anterior:', errorLimpieza)
+        }
+      }
+      setErrorNotif(limpiezaPendiente
+        ? 'No pudimos activar las notificaciones y quedó pendiente limpiar un registro anterior. Inténtalo de nuevo.'
+        : 'No pudimos activar las notificaciones. Comprueba tu conexión y los permisos del navegador e inténtalo de nuevo.')
+    } finally {
+      setActivandoNotif(false)
+    }
   }
 
   async function marcarLeida(id) {
@@ -663,6 +737,11 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
             <Bell size={16} style={{ color: NAVY }} />
             {activandoNotif ? 'Activando...' : 'Activar notificaciones'}
           </button>
+        )}
+        {errorNotif && (
+          <p role="alert" className="text-xs text-center mb-3" style={{ color: '#DC2626' }}>
+            {errorNotif}
+          </p>
         )}
 
         {notificaciones.length > 0 && (
