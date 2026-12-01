@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/screens/VistaCliente.jsx'
+      - 'public/sw.js'
       - 'src/utils/facturas.js'
       - 'src/utils/facturas.test.js'
       - 'supabase/functions/leer-factura-ocr/**'
