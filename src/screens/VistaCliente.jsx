@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx'
 import { supabase } from '../supabaseClient'
 import TarjetaDigital from '../components/TarjetaDigital'
 import { NAVY, GREEN, GREEN_LIGHT, BORDER, CARD, TEXT_MUTED } from '../theme'
+import { normalizarGalones, obtenerRutaFactura } from '../utils/facturas'
 
 const ESTADO_STYLES = {
   aprobada: { bg: 'bg-[#5BAE2F]/10', text: 'text-[#4A9123]', icon: CheckCircle2, label: 'Aprobada' },
@@ -36,17 +37,6 @@ function urlBase64ToUint8Array(base64String) {
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(base64)
   return Uint8Array.from(raw, (char) => char.charCodeAt(0))
-}
-
-function obtenerRutaFactura(valor) {
-  if (!valor) return null
-  if (!(valor.startsWith('http://') || valor.startsWith('https://'))) return valor
-  try {
-    const pathname = new URL(valor).pathname
-    const marcador = '/storage/v1/object/public/Facturas/'
-    const indice = pathname.indexOf(marcador)
-    return indice >= 0 ? decodeURIComponent(pathname.slice(indice + marcador.length)) : null
-  } catch { return null }
 }
 
 async function firmarFacturas(lista) {
@@ -112,21 +102,36 @@ const CSS = `
 `
 
 async function leerGalonesDeFactura(archivo) {
-  return new Promise((resolve) => {
+  const { data: { session }, error: errorSesion } = await supabase.auth.getSession()
+  if (errorSesion || !session?.access_token) {
+    return { galones: null, error: 'Tu sesión no está activa. Inicia sesión de nuevo o ingresa los galones manualmente.' }
+  }
+
+  const base64 = await new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = async (e) => {
-      const base64 = e.target.result.split(',')[1]
-      try {
-        const { data, error } = await supabase.functions.invoke('leer-factura-ocr', {
-          body: { imagenBase64: base64 },
-        })
-        resolve(error ? null : data?.galones || null)
-      } catch { resolve(null) }
-    }
+    reader.onload = (evento) => resolve(evento.target.result.split(',')[1])
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'))
     reader.readAsDataURL(archivo)
   })
-}
 
+  const { data, error } = await supabase.functions.invoke('leer-factura-ocr', {
+    body: { imagenBase64: base64 },
+    headers: { Authorization: 'Bearer ' + session.access_token },
+  })
+  if (error) {
+    return {
+      galones: null,
+      error: error.status === 401
+        ? 'No se pudo validar tu sesión para leer la factura. Ingresa los galones manualmente y vuelve a iniciar sesión si el problema continúa.'
+        : 'No pudimos leer automáticamente la factura. Ingresa los galones manualmente.',
+    }
+  }
+
+  const cantidad = normalizarGalones(data?.galones)
+  return cantidad
+    ? { galones: cantidad, error: '' }
+    : { galones: null, error: data?.error ? 'No se pudo leer la cantidad. Ingresa los galones manualmente.' : '' }
+}
 export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   const [pasoActual, setPasoActual] = useState(() => {
     const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
@@ -156,6 +161,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   const [errorNotif,           setErrorNotif]           = useState('')
   const [leyendoOCR,           setLeyendoOCR]           = useState(false)
   const [ocrResultado,         setOcrResultado]         = useState(null)
+  const [errorFactura,         setErrorFactura]         = useState('')
   const [mostrarSheet,         setMostrarSheet]         = useState(false)
   const [sheetEstado,          setSheetEstado]          = useState('opciones')
   const [mostrarEliminarCuenta,setMostrarEliminarCuenta]= useState(false)
@@ -192,7 +198,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
 
   function abrirSheet() {
     setMostrarSheet(true); setSheetEstado('opciones')
-    setGalones(''); setOcrResultado(null); setArchivo(null); setArchivoPreview(null)
+    setGalones(''); setOcrResultado(null); setErrorFactura(''); setArchivo(null); setArchivoPreview(null)
   }
   function cerrarSheet() { setMostrarSheet(false); setSheetEstado('opciones') }
 
@@ -260,7 +266,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     if (!f) return
     // Reset input para permitir seleccionar el mismo archivo de nuevo
     e.target.value = ''
-    setGalones(''); setOcrResultado(null); setSheetEstado('ocr')
+    setGalones(''); setOcrResultado(null); setErrorFactura(''); setSheetEstado('ocr')
     const reader = new FileReader()
     reader.onload = (ev) => {
       setArchivoPreview(ev.target.result)
@@ -278,10 +284,14 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
           const comprimido = new File([blob], nombre, { type: 'image/jpeg' })
           setArchivo(comprimido)
           setLeyendoOCR(true)
-          const gal = await leerGalonesDeFactura(comprimido)
+          const resultado = await leerGalonesDeFactura(comprimido).catch(() => ({
+            galones: null,
+            error: 'No pudimos leer automáticamente la factura. Ingresa los galones manualmente.',
+          }))
           setLeyendoOCR(false)
-          if (gal) { setGalones(String(gal)); setOcrResultado('exito') }
+          if (resultado.galones) { setGalones(String(resultado.galones)); setOcrResultado('exito') }
           else { setOcrResultado('manual') }
+          setErrorFactura(resultado.error || '')
         }, 'image/jpeg', 0.7)
       }
       img.src = ev.target.result
@@ -296,38 +306,57 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
 
   async function handleEnviar() {
     if (!archivo) return
+    const cantidad = normalizarGalones(galones)
+    if (cantidad === null) {
+      setErrorFactura('Ingresa una cantidad válida de galones antes de enviar la factura.')
+      return
+    }
+
+    setErrorFactura('')
     setSubiendo(true)
-    const esLaPrimera = facturas.length === 0
     const nombre = `${usuario.id}/${Date.now()}_${archivo.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-    const { error: errSubida } = await supabase.storage.from('Facturas').upload(nombre, archivo)
-    if (errSubida) {
-      alert('No pudimos guardar la imagen de tu factura. Intenta nuevamente.')
-      setSubiendo(false)
-      return
-    }
-    const { data: facturaData, error: errFactura } = await supabase.from('facturas').insert({
-      cliente_id: usuario.id,
-      estacion_id: estacionSeleccionada ? parseInt(estacionSeleccionada) : null,
-      galones: galones ? parseFloat(galones) : null,
-      imagen_url: nombre, estado: 'pendiente',
-    }).select().single()
-    if (errFactura) {
-      await supabase.storage.from('Facturas').remove([nombre])
-      alert('La imagen se guardó, pero no pudimos registrar la factura. Intenta nuevamente.')
-      setSubiendo(false)
-      return
-    }
-    if (!errFactura) {
+    let archivoSubido = false
+
+    try {
+      const { error: errSubida } = await supabase.storage.from('Facturas').upload(nombre, archivo)
+      if (errSubida) {
+        setErrorFactura('No pudimos guardar la imagen de tu factura. Intenta nuevamente.')
+        return
+      }
+      archivoSubido = true
+
+      const { data: facturaData, error: errFactura } = await supabase.from('facturas').insert({
+        cliente_id: usuario.id,
+        estacion_id: estacionSeleccionada ? parseInt(estacionSeleccionada) : null,
+        galones: cantidad,
+        imagen_url: nombre, estado: 'pendiente',
+      }).select().single()
+      if (errFactura) throw errFactura
+
       setGalones(''); setArchivo(null); setArchivoPreview(null)
-      setEstacionSeleccionada(''); setOcrResultado(null)
+      setEstacionSeleccionada(''); setOcrResultado(null); setErrorFactura('')
       setEnviado(true); setTimeout(() => setEnviado(false), 2500)
       setFacturaRecienSubida(facturaData)
       cerrarSheet()
       setMostrarCalificacion(true)
       avanzarPaso(4)
       cargarDatos()
+    } catch {
+      if (archivoSubido) {
+        try {
+          const { error: errorLimpieza } = await supabase.storage.from('Facturas').remove([nombre])
+          setErrorFactura(errorLimpieza
+            ? 'No pudimos registrar la factura ni limpiar la imagen subida. Conserva esta pantalla e inténtalo más tarde.'
+            : 'No pudimos registrar la factura. La imagen temporal se eliminó; inténtalo nuevamente.')
+        } catch {
+          setErrorFactura('No pudimos registrar la factura ni confirmar la limpieza de la imagen subida. Inténtalo más tarde.')
+        }
+      } else {
+        setErrorFactura('No pudimos guardar la imagen de tu factura. Intenta nuevamente.')
+      }
+    } finally {
+      setSubiendo(false)
     }
-    setSubiendo(false)
   }
 
   async function enviarCalificacion() {
@@ -525,7 +554,7 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
                 </div>
               )}
               {ocrResultado === 'manual' && !leyendoOCR && (
-                <div className="rounded-xl p-3 mb-3 flex items-center gap-2"
+                <div className="rounded-xl p-3 mb-3 flex items-center gap-2" role="status"
                   style={{ background: '#FEF9C3', border: '1px solid #FDE047' }}>
                   <AlertCircle size={16} style={{ color: '#854D0E', flexShrink: 0 }} />
                   <div>
@@ -533,6 +562,9 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
                     <p className="text-xs" style={{ color: '#A16207' }}>Ingresa los galones manualmente</p>
                   </div>
                 </div>
+              )}
+              {errorFactura && (
+                <p role="alert" className="text-xs mb-3" style={{ color: '#B91C1C' }}>{errorFactura}</p>
               )}
               <label className="text-xs mb-1.5 block" style={{ color: TEXT_MUTED }}>Gasolinera donde cargaste</label>
               <select value={estacionSeleccionada} onChange={(e) => {
@@ -554,10 +586,10 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
               <label className="text-xs mb-1.5 block" style={{ color: TEXT_MUTED }}>
                 Galones {ocrResultado === 'exito' ? '(detectados — puedes corregir)' : ''}
               </label>
-              <input type="number" value={galones} onChange={(e) => setGalones(e.target.value)} placeholder="Ej. 20.50"
+              <input type="number" min="0.01" max="1000" step="0.01" value={galones} onChange={(e) => { setGalones(e.target.value); setErrorFactura('') }} placeholder="Ej. 20.50"
                 className="w-full rounded-xl border px-3 py-2.5 text-sm mb-4 focus:outline-none"
                 style={{ borderColor: ocrResultado === 'exito' ? GREEN : BORDER, color: NAVY, background: ocrResultado === 'exito' ? GREEN + '08' : '#fff', fontWeight: ocrResultado === 'exito' ? '700' : '400' }} />
-              <button onClick={handleEnviar} disabled={!archivo || subiendo || leyendoOCR}
+              <button onClick={handleEnviar} disabled={!archivo || subiendo || leyendoOCR || normalizarGalones(galones) === null}
                 className="w-full rounded-2xl py-3.5 text-sm font-bold flex items-center justify-center gap-2 text-white disabled:opacity-40 mb-2"
                 style={{ background: 'linear-gradient(135deg, #5BAE2F, #3D7A1F)', boxShadow: '0 4px 16px rgba(91,174,47,0.4)' }}>
                 <Upload size={15} />
