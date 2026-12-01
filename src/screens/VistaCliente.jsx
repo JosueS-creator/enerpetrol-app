@@ -205,6 +205,8 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
   async function activarNotificaciones() {
     setActivandoNotif(true)
     setErrorNotif('')
+    let endpointAnterior = null
+    let anteriorCancelada = false
     try {
       if ((await Notification.requestPermission()) !== 'granted') {
         setErrorNotif('Necesitas permitir las notificaciones en tu navegador para activarlas.')
@@ -212,12 +214,14 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
       }
       const reg = await navigator.serviceWorker.ready
       const anterior = await reg.pushManager.getSubscription()
-      const endpointAnterior = anterior && !clavePushActual(anterior) ? anterior.endpoint : null
+      endpointAnterior = anterior && !clavePushActual(anterior) ? anterior.endpoint : null
       if (endpointAnterior) {
         const cancelada = await anterior.unsubscribe()
-        if (!cancelada && await reg.pushManager.getSubscription()) {
+        const suscripcionRestante = await reg.pushManager.getSubscription()
+        if (!cancelada && suscripcionRestante) {
           throw new Error('No se pudo cancelar la suscripción anterior.')
         }
+        anteriorCancelada = !suscripcionRestante
       }
       const sub = clavePushActual(anterior)
         ? anterior
@@ -245,7 +249,24 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     } catch (error) {
       console.error('No se pudieron activar las notificaciones:', error)
       setNotifActivadas(false)
-      setErrorNotif('No pudimos activar las notificaciones. Comprueba tu conexión y los permisos del navegador e inténtalo de nuevo.')
+      let limpiezaPendiente = false
+      if (endpointAnterior && anteriorCancelada) {
+        try {
+          const { error: errorEliminarAnterior } = await supabase.from('push_subscriptions').delete()
+            .eq('usuario_id', usuario.id)
+            .eq('endpoint', endpointAnterior)
+          if (errorEliminarAnterior) {
+            limpiezaPendiente = true
+            console.error('No se pudo limpiar el registro de la suscripción anterior:', errorEliminarAnterior)
+          }
+        } catch (errorLimpieza) {
+          limpiezaPendiente = true
+          console.error('No se pudo limpiar el registro de la suscripción anterior:', errorLimpieza)
+        }
+      }
+      setErrorNotif(limpiezaPendiente
+        ? 'No pudimos activar las notificaciones y quedó pendiente limpiar un registro anterior. Inténtalo de nuevo.'
+        : 'No pudimos activar las notificaciones. Comprueba tu conexión y los permisos del navegador e inténtalo de nuevo.')
     } finally {
       setActivandoNotif(false)
     }
