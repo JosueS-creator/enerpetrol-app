@@ -16,7 +16,7 @@ export default function CarruselPromociones({ darkMode = false }) {
       .or('fecha_fin.is.null,fecha_fin.gte.' + new Date().toISOString())
       .order('orden', { ascending: true })
       .then(({ data, error }) => {
-        if (activo && !error) setItems(data || [])
+        if (activo && !error) setItems(data && data.length ? data : [{ id: 'placeholder', titulo: 'Muy pronto: promociones para ti', descripcion: 'Aquí encontrarás ofertas, beneficios y videos de nuestras estaciones y marcas aliadas.', imagen_url: null, video_url: null, enlace_url: null, es_placeholder: true }])
       })
     return () => { activo = false }
   }, [])
@@ -55,6 +55,7 @@ export default function CarruselPromociones({ darkMode = false }) {
             <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 154, maxWidth: '78%', padding: '20px 18px' }}>
               <span style={{ fontSize: 17, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
               {actual.descripcion && <span style={{ fontSize: 11, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}
+              {actual.es_placeholder && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', padding: '6px 10px', borderRadius: 99, background: 'rgba(143,203,77,.2)', color: '#C5F28A', fontSize: 9, fontWeight: 850, letterSpacing: '.8px' }}>PRÓXIMAMENTE</span>}
               {actual.video_url && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 10, fontWeight: 800 }}><Play size={12} fill="currentColor" /> VER VIDEO</span>}
             </span>
           </button>
