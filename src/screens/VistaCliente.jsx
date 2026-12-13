@@ -146,11 +146,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [subiendo,             setSubiendo]             = useState(false)
   const [enviado,              setEnviado]              = useState(false)
   const [generandoReporte,     setGenerandoReporte]     = useState(false)
-  const [mostrarCalificacion,  setMostrarCalificacion]  = useState(false)
   const [facturaRecienSubida,  setFacturaRecienSubida]  = useState(null)
-  const [calificacion,         setCalificacion]         = useState(null)
-  const [comentario,           setComentario]           = useState('')
-  const [enviandoCalificacion, setEnviandoCalificacion] = useState(false)
   const [copiado,              setCopiado]              = useState(false)
   const [notifActivadas,       setNotifActivadas]       = useState(false)
   const [activandoNotif,       setActivandoNotif]       = useState(false)
@@ -364,7 +360,12 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       setEnviado(true); setTimeout(() => setEnviado(false), 2500)
       setFacturaRecienSubida(facturaData)
       cerrarSheet()
-      setMostrarCalificacion(true)
+      setOpinionValoracion('')
+      setOpinionTipo('general')
+      setOpinionTexto('')
+      setErrorOpinion('')
+      setOpinionEnviada(false)
+      setMostrarOpinionApp(true)
       cargarDatos()
     } catch {
       if (archivoSubido) {
@@ -382,21 +383,6 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     } finally {
       setSubiendo(false)
     }
-  }
-
-  async function enviarCalificacion() {
-    if (!calificacion) return
-    const negativa = calificacion === 'malo' || calificacion === 'regular'
-    if (negativa && !comentario.trim()) return
-    setEnviandoCalificacion(true)
-    await supabase.from('calificaciones').insert({
-      cliente_id: usuario.id,
-      estacion_id: facturaRecienSubida?.estacion_id || null,
-      factura_id: facturaRecienSubida?.id || null,
-      calificacion, comentario: comentario.trim() || null,
-    })
-    setEnviandoCalificacion(false); setMostrarCalificacion(false)
-    setCalificacion(null); setComentario(''); setFacturaRecienSubida(null)
   }
 
   async function enviarOpinionApp() {
@@ -447,7 +433,8 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     setGenerandoReporte(false)
     const periodo = lista || []
     const aprobadas = periodo.filter((f) => f.estado === 'aprobada')
-    const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)    const wb = XLSX.utils.book_new()
+    const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)
+    const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Mi reporte - Enerpetrol'], ['Periodo', etiqueta.replace(/_/g,' ')], [],
       ['Total facturas', periodo.length], ['Aprobadas', aprobadas.length],
@@ -478,54 +465,11 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
 
   if (cargando || !perfil) return <div className="px-5 pt-6 text-sm" style={{ color: TEXT_MUTED }}>Cargando tu cuenta...</div>
 
-  const negativa = calificacion === 'malo' || calificacion === 'regular'
-  const puedeEnviarCalificacion = calificacion && (!negativa || comentario.trim())
   const notifNoLeidas = notificaciones.filter((n) => !n.leida)
 
   return (
     <div style={{ paddingBottom: 24 }}>
       <style>{CSS}</style>
-
-      {/* ── Modal Calificación ── */}
-      {mostrarCalificacion && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 px-6" style={{ background: 'rgba(0,0,0,0.6)' }}>
-          <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: CARD }}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold" style={{ color: NAVY }}>¿Cómo fue la atención?</h3>
-              <button onClick={() => setMostrarCalificacion(false)}><X size={18} style={{ color: TEXT_MUTED }} /></button>
-            </div>
-            <div className="grid grid-cols-4 gap-2 mb-4">
-              {CARAS.map((c) => (
-                <button key={c.valor} onClick={() => setCalificacion(c.valor)}
-                  className="flex flex-col items-center gap-1 rounded-xl py-3 border"
-                  style={{ borderColor: calificacion === c.valor ? c.color : BORDER, background: calificacion === c.valor ? c.color + '18' : '#F7F8FA' }}>
-                  <span style={{ fontSize: 28 }}>{c.emoji}</span>
-                  <span className="text-xs font-semibold" style={{ color: calificacion === c.valor ? c.color : TEXT_MUTED }}>{c.label}</span>
-                </button>
-              ))}
-            </div>
-            {negativa && (
-              <div className="mb-4">
-                <label className="text-xs font-semibold mb-1.5 block" style={{ color: '#EF4444' }}>Cuéntanos qué pasó (obligatorio)</label>
-                <textarea value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Describe tu experiencia..." rows={3}
-                  className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none resize-none" style={{ borderColor: '#EF4444', color: NAVY }} />
-              </div>
-            )}
-            {calificacion && !negativa && (
-              <div className="mb-4">
-                <label className="text-xs mb-1.5 block" style={{ color: TEXT_MUTED }}>Comentario adicional (opcional)</label>
-                <textarea value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Algo más..." rows={2}
-                  className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none resize-none" style={{ borderColor: BORDER, color: NAVY }} />
-              </div>
-            )}
-            <button onClick={enviarCalificacion} disabled={!puedeEnviarCalificacion || enviandoCalificacion}
-              className="w-full rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-40" style={{ background: GREEN }}>
-              {enviandoCalificacion ? 'Enviando...' : 'Enviar calificación'}
-            </button>
-            <button onClick={() => setMostrarCalificacion(false)} className="w-full text-xs text-center mt-3" style={{ color: TEXT_MUTED }}>Omitir</button>
-          </div>
-        </div>
-      )}
 
       {/* ── Bottom Sheet overlay ── */}
       {mostrarSheet && (
@@ -810,9 +754,9 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       {mostrarOpinionApp && (
         <div className="fixed inset-0 flex items-center justify-center z-50 px-5" style={{ background: 'rgba(0,0,0,0.62)' }}>
           <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: CARD, maxHeight: '88dvh', overflowY: 'auto' }}>
-            <div className="flex items-center justify-between mb-2"><h3 className="text-base font-bold" style={{ color: NAVY }}>Tu opinión sobre Enerpetrol</h3><button onClick={() => setMostrarOpinionApp(false)} aria-label="Cerrar"><X size={20} style={{ color: TEXT_MUTED }} /></button></div>
-            {opinionEnviada ? <div className="py-8 text-center"><CheckCircle2 size={36} style={{ color: GREEN, margin: '0 auto 12px' }} /><p className="font-bold" style={{ color: NAVY }}>¡Gracias por ayudarnos!</p><p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Tu opinión fue enviada al equipo de Enerpetrol.</p></div> : <>
-              <p className="text-xs mb-3" style={{ color: TEXT_MUTED }}>¿Cómo ha sido tu experiencia usando la aplicación?</p>
+            <div className="flex items-center justify-between mb-2"><h3 className="text-base font-bold" style={{ color: NAVY }}>¿Cómo fue tu experiencia con Enerpetrol?</h3><button onClick={() => setMostrarOpinionApp(false)} aria-label="Cerrar"><X size={20} style={{ color: TEXT_MUTED }} /></button></div>
+            {opinionEnviada ? <div className="py-6 text-center"><CheckCircle2 size={36} style={{ color: GREEN, margin: '0 auto 12px' }} /><p className="font-bold" style={{ color: NAVY }}>¡Gracias por tu comentario!</p><p className="text-xs mt-2" style={{ color: TEXT_MUTED }}>Tu comentario quedó guardado como feedback privado de la beta. Para que llegue a Google Play, debes enviarlo desde la ficha de la app con tu cuenta inscrita como tester.</p><a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa" target="_blank" rel="noopener noreferrer" className="block w-full rounded-xl py-3 text-sm font-bold text-white mt-4" style={{ background: '#1A73E8' }}>Abrir Google Play para enviarlo</a><button onClick={() => { setMostrarOpinionApp(false); setOpinionEnviada(false); setFacturaRecienSubida(null) }} className="w-full text-xs mt-3" style={{ color: TEXT_MUTED }}>Cerrar</button></div> : <>
+              <p className="text-xs mb-3" style={{ color: TEXT_MUTED }}>Después de subir tu factura, cuéntanos cómo funciona Enerpetrol: qué te gustó, qué debemos mejorar o si encontraste algún error.</p>
               <div className="grid grid-cols-4 gap-2 mb-4">{[{v:'malo',e:'😞',l:'Mala'},{v:'regular',e:'😐',l:'Regular'},{v:'bueno',e:'😊',l:'Buena'},{v:'excelente',e:'🤩',l:'Excelente'}].map(x => <button key={x.v} onClick={() => setOpinionValoracion(x.v)} className="rounded-xl py-2 border" style={{ borderColor: opinionValoracion === x.v ? GREEN : BORDER, background: opinionValoracion === x.v ? GREEN + '14' : CARD }}><span className="block text-xl">{x.e}</span><span className="text-[10px]" style={{ color: NAVY }}>{x.l}</span></button>)}</div>
               <label className="block text-xs font-semibold mb-1" style={{ color: NAVY }}>Tipo de comentario</label>
               <select value={opinionTipo} onChange={e => setOpinionTipo(e.target.value)} className="w-full rounded-xl border px-3 py-2.5 text-sm mb-3" style={{ borderColor: BORDER, color: NAVY, background: CARD }}><option value="general">Opinión general</option><option value="sugerencia">Sugerencia de mejora</option><option value="problema">Reportar un problema técnico</option></select>
@@ -820,8 +764,8 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
               <textarea value={opinionTexto} onChange={e => setOpinionTexto(e.target.value)} maxLength={2000} rows={4} placeholder="¿Qué te gusta? ¿Qué podemos mejorar? Si encontraste un error, cuéntanos qué pasó…" className="w-full rounded-xl border px-3 py-2.5 text-sm resize-none mb-1" style={{ borderColor: BORDER, color: NAVY, background: CARD }} />
               <p className="text-[10px] text-right mb-3" style={{ color: TEXT_MUTED }}>{opinionTexto.length}/2000</p>
               {errorOpinion && <p role="alert" className="text-xs mb-3" style={{ color: '#DC2626' }}>{errorOpinion}</p>}
-              <button onClick={enviarOpinionApp} disabled={enviandoOpinion} className="w-full rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50" style={{ background: GREEN }}>{enviandoOpinion ? 'Enviando…' : 'Enviar opinión a Enerpetrol'}</button>
-              <p className="text-[10px] mt-3 text-center" style={{ color: TEXT_MUTED }}>Este comentario llega al equipo de Enerpetrol; no se publica automáticamente en Google Play.</p>
+              <button onClick={enviarOpinionApp} disabled={enviandoOpinion} className="w-full rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50" style={{ background: GREEN }}>{enviandoOpinion ? 'Enviando…' : 'Guardar comentario de la beta'}</button>
+              <p className="text-[10px] mt-3 text-center" style={{ color: TEXT_MUTED }}>Este formulario guarda el feedback para el equipo. Google Play no permite que Enerpetrol publique este comentario por ti; tendrás que enviarlo desde tu cuenta de tester en Play Store.</p>
               <a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa&showAllReviews=true" target="_blank" rel="noopener noreferrer" className="block text-center text-xs font-semibold mt-3" style={{ color: GREEN }}>También puedes valorar Enerpetrol en Google Play</a>
             </>}
           </div>
