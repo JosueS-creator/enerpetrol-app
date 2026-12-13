@@ -57,6 +57,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
   const marcadorUbic  = useRef(null)
   const estacionesRef = useRef([])
   const mapaListoRef  = useRef(false)
+  const ubicacionRef = useRef(null)
 
   const card      = darkMode ? DARK_CARD      : CARD
   const border    = darkMode ? DARK_BORDER    : BORDER
@@ -84,21 +85,32 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
 
   const aplicarEstacionesAlMapa = useCallback((estaciones) => {
     const mapa = mapaInstancia.current
-    const L    = window.L
-    if (!mapa || !L || !estaciones || estaciones.length === 0) return
+    const L = window.L
+    if (!mapa || !L || !estaciones) return
 
     marcadores.current.forEach((m) => mapa.removeLayer(m))
     marcadores.current = []
 
-    estaciones.forEach((e) => {
-      const m = L.marker([e.lat, e.lng], { icon: crearIcono(L, false) })
+    const validas = estaciones.filter((e) => {
+      const lat = Number(e.lat), lng = Number(e.lng)
+      return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    })
+
+    validas.forEach((e) => {
+      const m = L.marker([Number(e.lat), Number(e.lng)], { icon: crearIcono(L, false) })
         .addTo(mapa)
         .on('click', () => { setSeleccion(e); setSheetExpandido(true) })
       marcadores.current.push(m)
     })
 
-    const bounds = L.latLngBounds(estaciones.map((e) => [e.lat, e.lng]))
-    mapa.fitBounds(bounds, { padding: [60, 60] })
+    const loc = ubicacionRef.current
+    if (loc) {
+      mapa.setView([loc.lat, loc.lng], 14)
+    } else if (validas.length === 1) {
+      mapa.setView([Number(validas[0].lat), Number(validas[0].lng)], 14)
+    } else if (validas.length > 1) {
+      mapa.fitBounds(L.latLngBounds(validas.map((e) => [Number(e.lat), Number(e.lng)])), { padding: [60, 60], maxZoom: 15 })
+    }
     mapa.invalidateSize()
   }, [])
 
@@ -108,7 +120,8 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
 
     const L = window.L
     const coordsCiudad = COORDS_CIUDADES[ciudadPerfil] || [14.0818, -87.2068]
-    const mapa = L.map(mapRef.current, { center: coordsCiudad, zoom: 13, zoomControl: false })
+    const loc = ubicacionRef.current
+    const mapa = L.map(mapRef.current, { center: loc ? [loc.lat, loc.lng] : coordsCiudad, zoom: loc ? 14 : 13, zoomControl: false })
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap', maxZoom: 19,
@@ -119,6 +132,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     setTimeout(() => {
       mapa.invalidateSize()
       mapaListoRef.current = true
+      if (ubicacionRef.current) actualizarMarcadorUbicacion(ubicacionRef.current)
       if (estacionesRef.current.length > 0) {
         aplicarEstacionesAlMapa(estacionesRef.current)
       }
@@ -126,28 +140,38 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
   }
 
   useEffect(() => {
+    let cancelado = false
+    let script = null
+    const alCargarLeaflet = () => { if (!cancelado && window.L) inicializarMapa() }
+
     if (!document.getElementById('leaflet-css')) {
       const link = document.createElement('link')
       link.id = 'leaflet-css'; link.rel = 'stylesheet'
       link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'
       document.head.appendChild(link)
     }
-    if (!window.L) {
-      if (!document.getElementById('leaflet-js')) {
-        const script = document.createElement('script')
+
+    if (window.L) {
+      inicializarMapa()
+    } else {
+      script = document.getElementById('leaflet-js')
+      if (!script) {
+        script = document.createElement('script')
         script.id = 'leaflet-js'
         script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
-        script.onload = () => inicializarMapa()
         document.head.appendChild(script)
       }
-    } else {
-      inicializarMapa()
+      script.addEventListener('load', alCargarLeaflet)
+      if (window.L) alCargarLeaflet()
     }
+
     return () => {
+      cancelado = true
+      if (script) script.removeEventListener('load', alCargarLeaflet)
       if (mapaInstancia.current) {
         mapaInstancia.current.remove()
         mapaInstancia.current = null
-        mapaListoRef.current  = false
+        mapaListoRef.current = false
       }
     }
   }, [])
@@ -159,14 +183,18 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
 
       if (mapaInstancia.current) {
         const coords = COORDS_CIUDADES[ciudadVista] || [14.0818, -87.2068]
-        mapaInstancia.current.setView(coords, 13)
+        const loc = ubicacionRef.current
+        mapaInstancia.current.setView(loc ? [loc.lat, loc.lng] : coords, loc ? 14 : 13)
         mapaInstancia.current.invalidateSize()
       }
 
       const { data, error } = await supabase
         .from('estaciones').select('*').eq('activa', true).eq('ciudad', ciudadVista)
 
-      const lista = (!error && data) ? data : []
+      const lista = (!error && data) ? data.filter((e) => {
+        const lat = Number(e.lat), lng = Number(e.lng)
+        return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      }) : []
       estacionesRef.current = lista
       setEstacionesBD(lista)
       setCargandoEstaciones(false)
@@ -178,17 +206,28 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     cargar()
   }, [ciudadVista, aplicarEstacionesAlMapa])
 
-  useEffect(() => {
-    if (!mapaInstancia.current || !window.L || !ubicacion) return
-    const L = window.L, mapa = mapaInstancia.current
+  function actualizarMarcadorUbicacion(loc) {
+    const mapa = mapaInstancia.current
+    const L = window.L
+    if (!mapa || !L || !loc) return
     if (marcadorUbic.current) mapa.removeLayer(marcadorUbic.current)
-    marcadorUbic.current = L.marker([ubicacion.lat, ubicacion.lng], {
+    marcadorUbic.current = L.marker([loc.lat, loc.lng], {
       icon: L.divIcon({
         className: 'ep-marker-ubic',
         html: '<div style="width:16px;height:16px;background:#4285F4;border:3px solid white;border-radius:50%;box-shadow:0 2px 8px rgba(66,133,244,0.5);"></div>',
         iconSize: [16, 16], iconAnchor: [8, 8],
       }),
     }).addTo(mapa)
+  }
+
+  useEffect(() => {
+    if (!ubicacion) return
+    ubicacionRef.current = ubicacion
+    actualizarMarcadorUbicacion(ubicacion)
+    if (mapaInstancia.current) {
+      mapaInstancia.current.setView([ubicacion.lat, ubicacion.lng], 14)
+      mapaInstancia.current.invalidateSize()
+    }
   }, [ubicacion])
 
   function pedirUbicacion(moverMapa = false) {
@@ -197,6 +236,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+        ubicacionRef.current = loc
         setUbicacion(loc)
         setEstado('ok')
         if (moverMapa && mapaInstancia.current) {
@@ -209,7 +249,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     )
   }
 
-  useEffect(() => { pedirUbicacion(false) }, [])
+  useEffect(() => { pedirUbicacion(true) }, [])
 
   function distanciaKm(lat1, lng1, lat2, lng2) {
     const R = 6371
@@ -226,6 +266,12 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
   const estacionesFiltradas = busqueda
     ? estacionesOrdenadas.filter((e) => e.nombre.toLowerCase().includes(busqueda.toLowerCase()))
     : estacionesOrdenadas
+
+  useEffect(() => {
+    if (ubicacion && estacionesOrdenadas.length > 0) {
+      setSeleccion(estacionesOrdenadas[0])
+    }
+  }, [ubicacion, estacionesBD])
 
   const sheetHeight = sheetExpandido ? '70vh' : '220px'
 
@@ -258,7 +304,18 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
         {mostrarCiudad && (
           <div className="mt-2 rounded-2xl overflow-hidden shadow-xl" style={{ background: card }}>
             {CIUDADES.map((c) => (
-              <button key={c} onClick={() => { setCiudadVista(c); setMostrarCiudad(false) }}
+              <button key={c} onClick={() => {
+                ubicacionRef.current = null
+                setUbicacion(null)
+                setEstado('inicial')
+                if (mapaInstancia.current) {
+                  if (marcadorUbic.current) mapaInstancia.current.removeLayer(marcadorUbic.current)
+                  marcadorUbic.current = null
+                  mapaInstancia.current.setView(COORDS_CIUDADES[c] || [14.0818, -87.2068], 13)
+                }
+                setCiudadVista(c)
+                setMostrarCiudad(false)
+              }}
                 className="w-full text-left px-4 py-3 text-sm border-b"
                 style={{ borderColor: border, color: c === ciudadVista ? GREEN : textPrim, fontWeight: c === ciudadVista ? '700' : '400', background: c === ciudadVista ? GREEN + '10' : card }}>
                 {c}
