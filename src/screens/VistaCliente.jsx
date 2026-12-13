@@ -132,7 +132,7 @@ async function leerGalonesDeFactura(archivo) {
     ? { galones: cantidad, error: '' }
     : { galones: null, error: data?.error ? 'No se pudo leer la cantidad. Ingresa los galones manualmente.' : '' }
 }
-export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCargaAbierta }) {
+export default function VistaCliente({ usuario, irATab, onPasoChange, abrirCarga = false, onCargaAbierta }) {
   const [pasoActual, setPasoActual] = useState(() => {
     const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
     return g === 3 ? 2 : g

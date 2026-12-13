@@ -83,7 +83,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   const modalidad = estacionCercana?.modalidad_tarjeta || 'pendiente'
   const tarjetaDigital = modalidad === 'digital'
   const tarjetaFisica = modalidad === 'fisica'
-  const abrirSolicitudFisica = () => window.open('https://enerpetrol-web.vercel.app/tarjeta-fisica', '_blank', 'noopener,noreferrer')
+  const abrirSolicitudFisica = () => window.open('https://enerpetrol-web-eta.vercel.app/tarjeta-fisica', '_blank', 'noopener,noreferrer')
 
   const botones = [
     { titulo: 'Encuentra mi gasolinera', detalle: 'Ubica estaciones y descuentos', icono: MapPin, accion: () => onNavigate('mapa'), fondo: '#EAF3FF', tinta: '#174A7E' },
@@ -112,7 +112,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'linear-gradient(145deg, #FFE9A6 0%, #D9A83E 48%, #A87416 100%)',
           border: '2px solid #FFE9A6', boxShadow: 'inset 0 2px 4px rgba(255,255,255,.6), 0 5px 12px rgba(0,0,0,.25)',
-          color: '#583D0D', animation: 'epCoinHome 850ms ease-out',
+          color: '#583D0D', animation: 'epCoinHome 850ms ease-out 850ms both',
         }}>
           <Coins size={27} strokeWidth={2.4} />
         </div>
