@@ -76,8 +76,8 @@ export default function CarruselPromociones({ darkMode = false }) {
       `}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Sparkles size={15} color="#8FCB4D" />
-          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '1.1px', color: darkMode ? '#D7E8F5' : '#0F2A4A' }}>PROMOCIONES PARA TI</span>
+          <Sparkles size={17} color={darkMode ? '#B8F36B' : '#397A25'} />
+          <span style={{ fontSize: 13, fontWeight: 900, letterSpacing: '1.15px', color: darkMode ? '#FFFFFF' : '#102A43', textShadow: darkMode ? '0 2px 5px rgba(0,0,0,.8)' : '0 1px 1px rgba(255,255,255,.9)', background: darkMode ? 'rgba(7,27,48,.58)' : 'rgba(255,255,255,.82)', border: darkMode ? '1px solid rgba(255,255,255,.2)' : '1px solid rgba(16,42,67,.12)', borderRadius: 7, padding: '5px 9px' }}>PROMOCIONES PARA TI</span>
         </div>
         {items.length > 1 && <span style={{ fontSize: 10, color: darkMode ? '#B7C9D7' : '#647789' }}>{indice + 1} / {items.length}</span>}
       </div>
