@@ -1,0 +1,73 @@
+import React, { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Play, Sparkles } from 'lucide-react'
+import { supabase } from '../supabaseClient'
+
+export default function CarruselPromociones({ darkMode = false }) {
+  const [items, setItems] = useState([])
+  const [indice, setIndice] = useState(0)
+  const [reproducir, setReproducir] = useState(false)
+
+  useEffect(() => {
+    let activo = true
+    supabase.from('promociones_app')
+      .select('id,titulo,descripcion,imagen_url,video_url,enlace_url')
+      .eq('activo', true)
+      .or('fecha_inicio.is.null,fecha_inicio.lte.' + new Date().toISOString())
+      .or('fecha_fin.is.null,fecha_fin.gte.' + new Date().toISOString())
+      .order('orden', { ascending: true })
+      .then(({ data, error }) => {
+        if (activo && !error) setItems(data && data.length ? data : [{ id: 'placeholder', titulo: 'Muy pronto: promociones para ti', descripcion: 'Aquí encontrarás ofertas, beneficios y videos de nuestras estaciones y marcas aliadas.', imagen_url: null, video_url: null, enlace_url: null, es_placeholder: true }])
+      })
+    return () => { activo = false }
+  }, [])
+
+  useEffect(() => {
+    if (items.length < 2 || reproducir) return
+    const timer = setInterval(() => setIndice((i) => (i + 1) % items.length), 6500)
+    return () => clearInterval(timer)
+  }, [items.length, reproducir])
+
+  useEffect(() => { setReproducir(false) }, [indice])
+
+  if (!items.length) return null
+  const actual = items[indice]
+  const avanzar = (paso) => setIndice((i) => (i + paso + items.length) % items.length)
+  const abrir = () => {
+    if (actual.enlace_url) window.open(actual.enlace_url, '_blank', 'noopener,noreferrer')
+  }
+
+  return (
+    <section aria-label="Promociones" style={{ marginBottom: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <Sparkles size={15} color="#8FCB4D" />
+          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '1.1px', color: darkMode ? '#D7E8F5' : '#0F2A4A' }}>PROMOCIONES PARA TI</span>
+        </div>
+        {items.length > 1 && <span style={{ fontSize: 10, color: darkMode ? '#B7C9D7' : '#647789' }}>{indice + 1} / {items.length}</span>}
+      </div>
+      <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, minHeight: 154, background: 'linear-gradient(125deg,#071B30 0%,#0F2A4A 45%,#17634A 100%)', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 12px 28px rgba(4,24,42,.24)' }}>
+        {actual.video_url && reproducir ? (
+          <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 220, objectFit: 'cover' }} />
+        ) : (
+          <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', minHeight: 154, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
+            {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+            <span style={{ position: 'absolute', inset: 0, background: actual.imagen_url ? 'linear-gradient(90deg,rgba(5,20,35,.88),rgba(5,20,35,.14))' : 'linear-gradient(120deg,rgba(5,20,35,.18),rgba(5,20,35,.02))' }} />
+            <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 154, maxWidth: '78%', padding: '20px 18px' }}>
+              <span style={{ fontSize: 17, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
+              {actual.descripcion && <span style={{ fontSize: 11, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}
+              {actual.es_placeholder && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', padding: '6px 10px', borderRadius: 99, background: 'rgba(143,203,77,.2)', color: '#C5F28A', fontSize: 9, fontWeight: 850, letterSpacing: '.8px' }}>PRÓXIMAMENTE</span>}
+              {actual.video_url && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 10, fontWeight: 800 }}><Play size={12} fill="currentColor" /> VER VIDEO</span>}
+            </span>
+          </button>
+        )}
+        {items.length > 1 && <>
+          <button aria-label="Promoción anterior" onClick={() => avanzar(-1)} style={{ position: 'absolute', zIndex: 3, top: '50%', left: 8, transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 99, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(0,0,0,.28)', color: '#fff', display: 'grid', placeItems: 'center' }}><ChevronLeft size={17} /></button>
+          <button aria-label="Siguiente promoción" onClick={() => avanzar(1)} style={{ position: 'absolute', zIndex: 3, top: '50%', right: 8, transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 99, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(0,0,0,.28)', color: '#fff', display: 'grid', placeItems: 'center' }}><ChevronRight size={17} /></button>
+        </>}
+      </div>
+      {items.length > 1 && <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginTop: 8 }}>
+        {items.map((item, i) => <button key={item.id} aria-label={'Ir a promoción ' + (i + 1)} onClick={() => setIndice(i)} style={{ width: i === indice ? 18 : 6, height: 6, border: 0, borderRadius: 99, padding: 0, background: i === indice ? '#8FCB4D' : 'rgba(15,42,74,.25)', transition: 'width .2s' }} />)}
+      </div>}
+    </section>
+  )
+}
