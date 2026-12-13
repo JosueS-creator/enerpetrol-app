@@ -191,7 +191,10 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
       const { data, error } = await supabase
         .from('estaciones').select('*').eq('activa', true).eq('ciudad', ciudadVista)
 
-      const lista = (!error && data) ? data : []
+      const lista = (!error && data) ? data.filter((e) => {
+        const lat = Number(e.lat), lng = Number(e.lng)
+        return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      }) : []
       estacionesRef.current = lista
       setEstacionesBD(lista)
       setCargandoEstaciones(false)
@@ -263,6 +266,12 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
   const estacionesFiltradas = busqueda
     ? estacionesOrdenadas.filter((e) => e.nombre.toLowerCase().includes(busqueda.toLowerCase()))
     : estacionesOrdenadas
+
+  useEffect(() => {
+    if (ubicacion && estacionesOrdenadas.length > 0) {
+      setSeleccion(estacionesOrdenadas[0])
+    }
+  }, [ubicacion, estacionesBD])
 
   const sheetHeight = sheetExpandido ? '70vh' : '220px'
 
