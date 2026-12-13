@@ -3,6 +3,7 @@ import { MapPin, FileUp, CreditCard, Navigation, AlertCircle, ArrowUpRight } fro
 import { supabase } from '../supabaseClient'
 import CarruselPromociones from '../components/CarruselPromociones'
 import MonedaAnimada from '../components/MonedaAnimada'
+import DecoracionNavidena from '../components/DecoracionNavidena'
 import { BORDER, CARD, GREEN, NAVY, TEXT_MUTED, DARK_CARD, DARK_BORDER, DARK_TEXT_MUTED } from '../theme'
 
 function distanciaKm(a, b) {
@@ -105,8 +106,10 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   return (
     <div style={{ padding: '18px 18px 28px', minHeight: '100%', background: 'linear-gradient(138deg,#071A2B 0%,#0F2A4A 32%,#145B50 72%,#397B38 100%)', backgroundAttachment: 'fixed', position: 'relative', overflow: 'hidden' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: .22, background: 'linear-gradient(115deg,transparent 18%,rgba(255,255,255,.16) 34%,transparent 49%,rgba(143,203,77,.1) 72%,transparent 88%)' }} />
+      <DecoracionNavidena />
       <div style={{ position: 'relative', zIndex: 1 }}>
       <div style={{ marginBottom: 16 }}>
+        <p style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 7, padding: '5px 10px', borderRadius: 99, color: '#FFE7A3', background: 'linear-gradient(110deg,rgba(139,25,39,.72),rgba(18,91,64,.72))', border: '1px solid rgba(255,220,145,.42)', fontSize: 10, fontWeight: 800, letterSpacing: '.45px', boxShadow: '0 3px 10px rgba(0,0,0,.16)' }}>🎄 TEMPORADA NAVIDEÑA</p>
         <p style={{ fontSize: 12, color: 'rgba(255,255,255,.72)' }}>Tu ahorro comienza aquí</p>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: textPrimary, letterSpacing: '-0.5px' }}>
           {perfil?.nombre ? '¡Hola, ' + perfil.nombre + '!' : '¡Hola!'}
