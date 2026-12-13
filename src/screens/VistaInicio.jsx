@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { MapPin, FileUp, Coins, CreditCard, Navigation, AlertCircle, ArrowUpRight } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import CarruselPromociones from '../components/CarruselPromociones'
+import MonedaAnimada from '../components/MonedaAnimada'
 import { BORDER, CARD, GREEN, NAVY, TEXT_MUTED, DARK_CARD, DARK_BORDER, DARK_TEXT_MUTED } from '../theme'
 
 function distanciaKm(a, b) {
@@ -119,14 +120,8 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
         border: '1px solid rgba(255,255,255,.28)', backdropFilter: 'blur(12px)',
         boxShadow: '0 8px 22px rgba(15,42,74,0.18)',
       }}>
-        <div className="ep-coin-home" style={{
-          width: 54, height: 54, borderRadius: '50%', flexShrink: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'linear-gradient(145deg, #FFE9A6 0%, #D9A83E 48%, #A87416 100%)',
-          border: '2px solid #FFE9A6', boxShadow: 'inset 0 2px 4px rgba(255,255,255,.6), 0 5px 12px rgba(0,0,0,.25)',
-          color: '#583D0D', animation: 'epCoinHome 850ms ease-out 850ms both',
-        }}>
-          <Coins size={27} strokeWidth={2.4} />
+        <div style={{ width: 58, height: 58, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <MonedaAnimada size={58} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ fontSize: 11, color: 'rgba(255,255,255,.7)', fontWeight: 600 }}>MIS ENERMONEDAS</p>
@@ -216,7 +211,6 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       </div>
 
       </div>
-      <style>{'@keyframes epCoinHome { 0% { transform: rotateY(0deg) scale(.7); opacity: .4; } 55% { transform: rotateY(360deg) scale(1.12); opacity: 1; } 100% { transform: rotateY(720deg) scale(1); opacity: 1; } }'}</style>
     </div>
   )
 }
