@@ -137,47 +137,47 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       <CarruselPromociones darkMode={darkMode} />
 
       <section style={{
-        padding: 16, borderRadius: 18, marginBottom: 16,
+        padding: 11, borderRadius: 16, marginBottom: 12,
         background: card, border: '1px solid rgba(255,255,255,.3)', backdropFilter: 'blur(14px)',
         boxShadow: '0 3px 12px rgba(15,42,74,.05)',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 9 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 7, marginBottom: 6 }}>
           <div>
-            <p style={{ fontSize: 11, fontWeight: 800, color: GREEN, letterSpacing: '.5px', textTransform: 'uppercase' }}>Tu beneficio más cercano</p>
-            <p style={{ fontSize: 15, fontWeight: 700, color: textPrimary }}>
+            <p style={{ fontSize: 10, fontWeight: 800, color: GREEN, letterSpacing: '.5px', textTransform: 'uppercase' }}>Tu beneficio más cercano</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: textPrimary }}>
               {cargandoEstacion ? 'Buscando gasolinera…' : estacionCercana?.nombre || 'Identifica tu estación más cercana'}
             </p>
           </div>
-          <Navigation size={20} color={GREEN} />
+          <Navigation size={17} color={GREEN} />
         </div>
 
         {estadoUbicacion === 'ok' && estacionCercana ? (
           <>
-            <p style={{ fontSize: 12, color: textMuted, marginBottom: 10 }}>
+            <p style={{ fontSize: 11, color: textMuted, marginBottom: 7 }}>
               {estacionCercana.distancia.toFixed(1)} km de ti · {estacionCercana.ciudad}
             </p>
             <div style={{
-              display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
-              borderRadius: 12, marginBottom: 12,
+              display: 'flex', alignItems: 'center', gap: 7, padding: '7px 9px',
+              borderRadius: 10, marginBottom: 8,
               background: tarjetaDigital ? 'rgba(91,174,47,.10)' : tarjetaFisica ? 'rgba(217,168,62,.14)' : 'rgba(15,42,74,.06)',
               color: textPrimary,
             }}>
-              {modalidad === 'digital' ? <CreditCard size={17} color={GREEN} /> : <AlertCircle size={17} color={tarjetaFisica ? '#B17B18' : textMuted} />}
-              <span style={{ fontSize: 12, fontWeight: 700 }}>
+              {modalidad === 'digital' ? <CreditCard size={15} color={GREEN} /> : <AlertCircle size={15} color={tarjetaFisica ? '#B17B18' : textMuted} />}
+              <span style={{ fontSize: 10, fontWeight: 700 }}>
                 {tarjetaDigital ? 'Esta gasolinera acepta tu tarjeta digital.' : tarjetaFisica ? 'Esta gasolinera requiere tarjeta física.' : 'La modalidad de tarjeta de esta gasolinera está por confirmarse.'}
               </span>
             </div>
             <button onClick={tarjetaDigital ? () => onNavigate('tarjeta') : tarjetaFisica ? abrirSolicitudFisica : () => onNavigate('mapa')}
               style={{
-                width: '100%', padding: '12px 14px', borderRadius: 12, border: 'none',
-                background: GREEN, color: '#fff', fontSize: 13, fontWeight: 800,
+                width: '100%', padding: '9px 12px', borderRadius: 10, border: 'none',
+                background: GREEN, color: '#fff', fontSize: 12, fontWeight: 800,
               }}>
               {tarjetaDigital ? 'Ver mi tarjeta digital' : tarjetaFisica ? 'Solicitar tarjeta física' : 'Consultar gasolineras'}
             </button>
           </>
         ) : (
           <>
-            <p style={{ fontSize: 12, color: textMuted, lineHeight: 1.5, marginBottom: 12 }}>
+            <p style={{ fontSize: 11, color: textMuted, lineHeight: 1.4, marginBottom: 8 }}>
               {estadoUbicacion === 'buscando'
                 ? 'Estamos identificando la gasolinera participante más cercana.'
                 : 'Activa la ubicación para saber qué tipo de tarjeta necesitas en la gasolinera más cercana.'}
