@@ -1,4 +1,4 @@
-const CACHE_NAME = 'enerpetrol-v83'
+const CACHE_NAME = 'enerpetrol-v84'
 
 const ASSETS_ESTATICOS = [
   '/',

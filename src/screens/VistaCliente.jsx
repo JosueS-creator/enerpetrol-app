@@ -132,7 +132,7 @@ async function leerGalonesDeFactura(archivo) {
     ? { galones: cantidad, error: '' }
     : { galones: null, error: data?.error ? 'No se pudo leer la cantidad. Ingresa los galones manualmente.' : '' }
 }
-export default function VistaCliente({ usuario, irATab, onPasoChange }) {
+export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCargaAbierta }) {
   const [pasoActual, setPasoActual] = useState(() => {
     const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
     return g === 3 ? 2 : g
@@ -201,6 +201,13 @@ export default function VistaCliente({ usuario, irATab, onPasoChange }) {
     setGalones(''); setOcrResultado(null); setErrorFactura(''); setArchivo(null); setArchivoPreview(null)
   }
   function cerrarSheet() { setMostrarSheet(false); setSheetEstado('opciones') }
+
+  useEffect(() => {
+    if (abrirCarga && !cargando) {
+      abrirSheet()
+      onCargaAbierta?.()
+    }
+  }, [abrirCarga, cargando])
 
   async function activarNotificaciones() {
     setActivandoNotif(true)

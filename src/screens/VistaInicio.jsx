@@ -1,0 +1,207 @@
+import React, { useEffect, useState } from 'react'
+import { MapPin, FileUp, Coins, CreditCard, Navigation, AlertCircle, ArrowUpRight } from 'lucide-react'
+import { supabase } from '../supabaseClient'
+import { BORDER, CARD, GREEN, NAVY, TEXT_MUTED, DARK_CARD, DARK_BORDER, DARK_TEXT_MUTED } from '../theme'
+
+function distanciaKm(a, b) {
+  const rad = (n) => (n * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat)
+  const dLng = rad(b.lng - a.lng)
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
+}
+
+export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onSubirFactura }) {
+  const [perfil, setPerfil] = useState(null)
+  const [ubicacion, setUbicacion] = useState(null)
+  const [estacionCercana, setEstacionCercana] = useState(null)
+  const [estadoUbicacion, setEstadoUbicacion] = useState('buscando')
+  const [cargandoEstacion, setCargandoEstacion] = useState(false)
+  const [saldoVisible, setSaldoVisible] = useState(0)
+
+  const card = darkMode ? DARK_CARD : CARD
+  const border = darkMode ? DARK_BORDER : BORDER
+  const textMuted = darkMode ? DARK_TEXT_MUTED : TEXT_MUTED
+  const textPrimary = darkMode ? '#E6EDF3' : NAVY
+
+  useEffect(() => {
+    let vigente = true
+    supabase.from('perfiles').select('nombre, ciudad, galones_acumulados').eq('id', usuario.id).single()
+      .then(({ data }) => { if (vigente) setPerfil(data || null) })
+    if (!navigator.geolocation) {
+      setEstadoUbicacion('error')
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!vigente) return
+          setUbicacion({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+          setEstadoUbicacion('ok')
+        },
+        () => { if (vigente) setEstadoUbicacion('error') },
+        { enableHighAccuracy: false, timeout: 9000, maximumAge: 60000 }
+      )
+    }
+    return () => { vigente = false }
+  }, [usuario.id])
+
+  useEffect(() => {
+    if (!ubicacion) return
+    let vigente = true
+    async function cargarEstacionCercana() {
+      setCargandoEstacion(true)
+      const { data, error } = await supabase.from('estaciones')
+        .select('id, nombre, ciudad, direccion, lat, lng, descuento, modalidad_tarjeta')
+        .eq('activa', true)
+        .eq('ciudad', perfil?.ciudad || ciudad || 'Tegucigalpa')
+      if (!vigente) return
+      const lista = (!error && data) ? data.filter((e) => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))) : []
+      const ordenadas = lista
+        .map((e) => ({ ...e, distancia: distanciaKm(ubicacion, { lat: Number(e.lat), lng: Number(e.lng) }) }))
+        .sort((a, b) => a.distancia - b.distancia)
+      setEstacionCercana(ordenadas[0] || null)
+      setCargandoEstacion(false)
+    }
+    cargarEstacionCercana()
+    return () => { vigente = false }
+  }, [ubicacion, perfil?.ciudad, ciudad])
+
+  useEffect(() => {
+    const objetivo = Math.max(0, Math.floor(Number(perfil?.galones_acumulados) || 0))
+    const inicio = performance.now()
+    const duracion = 850
+    let raf
+    const animar = (ahora) => {
+      const progreso = Math.min(1, (ahora - inicio) / duracion)
+      const suave = 1 - Math.pow(1 - progreso, 3)
+      setSaldoVisible(Math.round(objetivo * suave))
+      if (progreso < 1) raf = requestAnimationFrame(animar)
+    }
+    raf = requestAnimationFrame(animar)
+    return () => cancelAnimationFrame(raf)
+  }, [perfil?.galones_acumulados])
+
+  const modalidad = estacionCercana?.modalidad_tarjeta || 'pendiente'
+  const tarjetaDigital = modalidad === 'digital'
+  const tarjetaFisica = modalidad === 'fisica'
+  const abrirSolicitudFisica = () => window.open('https://enerpetrol-web.vercel.app/tarjeta-fisica', '_blank', 'noopener,noreferrer')
+
+  const botones = [
+    { titulo: 'Encuentra mi gasolinera', detalle: 'Ubica estaciones y descuentos', icono: MapPin, accion: () => onNavigate('mapa'), fondo: '#EAF3FF', tinta: '#174A7E' },
+    { titulo: 'Sube tu factura', detalle: 'Registra tu compra y gana puntos', icono: FileUp, accion: onSubirFactura, fondo: '#EAF7E8', tinta: '#347A2C' },
+    { titulo: 'Mis Enermonedas', detalle: 'Consulta tu saldo y premios', icono: Coins, accion: () => onNavigate('enermonedas'), fondo: '#FFF5DB', tinta: '#956B12' },
+    { titulo: 'Solicitar tarjeta física', detalle: 'Pídela para estaciones que la requieren', icono: CreditCard, accion: abrirSolicitudFisica, fondo: '#EAF0F7', tinta: '#173C5D' },
+  ]
+
+  return (
+    <div style={{ padding: '18px 18px 28px' }}>
+      <div style={{ marginBottom: 16 }}>
+        <p style={{ fontSize: 12, color: textMuted }}>Tu ahorro comienza aquí</p>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: textPrimary, letterSpacing: '-0.5px' }}>
+          {perfil?.nombre ? '¡Hola, ' + perfil.nombre + '!' : '¡Hola!'}
+        </h1>
+      </div>
+
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px',
+        borderRadius: 20, marginBottom: 14, color: '#fff',
+        background: 'linear-gradient(135deg, #0F2A4A 0%, #1A3D6B 100%)',
+        boxShadow: '0 8px 22px rgba(15,42,74,0.18)',
+      }}>
+        <div className="ep-coin-home" style={{
+          width: 54, height: 54, borderRadius: '50%', flexShrink: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'linear-gradient(145deg, #FFE9A6 0%, #D9A83E 48%, #A87416 100%)',
+          border: '2px solid #FFE9A6', boxShadow: 'inset 0 2px 4px rgba(255,255,255,.6), 0 5px 12px rgba(0,0,0,.25)',
+          color: '#583D0D', animation: 'epCoinHome 850ms ease-out',
+        }}>
+          <Coins size={27} strokeWidth={2.4} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,.7)', fontWeight: 600 }}>MIS ENERMONEDAS</p>
+          <p style={{ fontSize: 30, lineHeight: 1.1, fontWeight: 800 }}>{saldoVisible.toLocaleString('es-HN')}</p>
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,.72)' }}>Puntos acumulados por tus compras</p>
+        </div>
+        <button onClick={() => onNavigate('enermonedas')} aria-label="Ver mis Enermonedas"
+          style={{ background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.2)', color: '#fff', borderRadius: 12, padding: 9 }}>
+          <ArrowUpRight size={18} />
+        </button>
+      </div>
+
+      <section style={{
+        padding: 16, borderRadius: 18, marginBottom: 16,
+        background: card, border: '1px solid ' + border,
+        boxShadow: '0 3px 12px rgba(15,42,74,.05)',
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 9 }}>
+          <div>
+            <p style={{ fontSize: 11, fontWeight: 800, color: GREEN, letterSpacing: '.5px', textTransform: 'uppercase' }}>Tu beneficio más cercano</p>
+            <p style={{ fontSize: 15, fontWeight: 700, color: textPrimary }}>
+              {cargandoEstacion ? 'Buscando gasolinera…' : estacionCercana?.nombre || 'Identifica tu estación más cercana'}
+            </p>
+          </div>
+          <Navigation size={20} color={GREEN} />
+        </div>
+
+        {estadoUbicacion === 'ok' && estacionCercana ? (
+          <>
+            <p style={{ fontSize: 12, color: textMuted, marginBottom: 10 }}>
+              {estacionCercana.distancia.toFixed(1)} km de ti · {estacionCercana.ciudad}
+            </p>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
+              borderRadius: 12, marginBottom: 12,
+              background: tarjetaDigital ? 'rgba(91,174,47,.10)' : tarjetaFisica ? 'rgba(217,168,62,.14)' : 'rgba(15,42,74,.06)',
+              color: textPrimary,
+            }}>
+              {modalidad === 'digital' ? <CreditCard size={17} color={GREEN} /> : <AlertCircle size={17} color={tarjetaFisica ? '#B17B18' : textMuted} />}
+              <span style={{ fontSize: 12, fontWeight: 700 }}>
+                {tarjetaDigital ? 'Esta gasolinera acepta tu tarjeta digital.' : tarjetaFisica ? 'Esta gasolinera requiere tarjeta física.' : 'La modalidad de tarjeta de esta gasolinera está por confirmarse.'}
+              </span>
+            </div>
+            <button onClick={tarjetaDigital ? () => onNavigate('tarjeta') : tarjetaFisica ? abrirSolicitudFisica : () => onNavigate('mapa')}
+              style={{
+                width: '100%', padding: '12px 14px', borderRadius: 12, border: 'none',
+                background: GREEN, color: '#fff', fontSize: 13, fontWeight: 800,
+              }}>
+              {tarjetaDigital ? 'Ver mi tarjeta digital' : tarjetaFisica ? 'Solicitar tarjeta física' : 'Consultar gasolineras'}
+            </button>
+          </>
+        ) : (
+          <>
+            <p style={{ fontSize: 12, color: textMuted, lineHeight: 1.5, marginBottom: 12 }}>
+              {estadoUbicacion === 'buscando'
+                ? 'Estamos identificando la gasolinera participante más cercana.'
+                : 'Activa la ubicación para saber qué tipo de tarjeta necesitas en la gasolinera más cercana.'}
+            </p>
+            <button onClick={() => onNavigate('mapa')}
+              style={{ width: '100%', padding: '12px 14px', borderRadius: 12, border: '1px solid ' + border, background: card, color: textPrimary, fontSize: 13, fontWeight: 700 }}>
+              Buscar gasolineras
+            </button>
+          </>
+        )}
+      </section>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+        {botones.map(({ titulo, detalle, icono: Icono, accion, fondo, tinta }) => (
+          <button key={titulo} onClick={accion}
+            style={{
+              minHeight: 132, padding: '16px 13px', textAlign: 'left',
+              display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between',
+              borderRadius: 18, border: '1px solid ' + border, background: card,
+              boxShadow: '0 4px 13px rgba(15,42,74,.06)',
+            }}>
+            <span style={{ width: 40, height: 40, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fondo, color: tinta }}>
+              <Icono size={21} />
+            </span>
+            <span style={{ display: 'block', marginTop: 12 }}>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: textPrimary, lineHeight: 1.25 }}>{titulo}</span>
+              <span style={{ display: 'block', fontSize: 10, color: textMuted, marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <style>{'@keyframes epCoinHome { 0% { transform: rotateY(0deg) scale(.7); opacity: .4; } 55% { transform: rotateY(360deg) scale(1.12); opacity: 1; } 100% { transform: rotateY(720deg) scale(1); opacity: 1; } }'}</style>
+    </div>
+  )
+}

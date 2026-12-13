@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react'
-import { MapPin, User, LayoutDashboard, X, UserPlus, Coins } from 'lucide-react'
+import { Home, MapPin, User, LayoutDashboard, X, UserPlus, Coins, CreditCard } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import { LogoMark } from './components/Logo'
 import {
@@ -11,6 +11,8 @@ import {
 import PantallaBienvenida from './screens/PantallaBienvenida'
 import Onboarding from './screens/Onboarding'
 const PantallaLogin    = lazy(() => import('./screens/PantallaLogin'))
+const VistaInicio      = lazy(() => import('./screens/VistaInicio'))
+const VistaTarjeta     = lazy(() => import('./screens/VistaTarjeta'))
 const VistaMapa        = lazy(() => import('./screens/VistaMapa'))
 const VistaCliente     = lazy(() => import('./screens/VistaCliente'))
 const VistaEnermonedas = lazy(() => import('./screens/VistaEnermonedas'))
@@ -77,59 +79,6 @@ function PantallaCarga() {
 
 // ─── App ────────────────────────────────────────────────────
 
-// ─── Indicador de progreso global ───────────────────────────
-function IndicadorGlobal({ paso, onClickPaso }) {
-  const pasos = [
-    { n: 1, label: 'Estación', tab: 'mapa'        },
-    { n: 2, label: 'Tarjeta',  tab: 'cliente'     },
-    { n: 3, label: 'Factura',  tab: 'cliente'     },
-    { n: 4, label: 'Listo',    tab: 'enermonedas' },
-  ]
-  return (
-    <div style={{
-      padding: '8px 16px',
-      background: 'linear-gradient(135deg, #0F2A4A 0%, #1A3D6B 100%)',
-      display: 'flex', alignItems: 'center',
-      borderBottom: '1px solid rgba(255,255,255,0.08)',
-    }}>
-      {pasos.map((p, i) => (
-        <React.Fragment key={p.n}>
-          <button
-            onClick={() => onClickPaso(p.n, p.tab)}
-            style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              gap: 3, flex: 1, background: 'none', border: 'none', cursor: 'pointer',
-              padding: '2px 0',
-            }}>
-            <div style={{
-              width: 22, height: 22, borderRadius: '50%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 10, fontWeight: 700,
-              background: p.n < paso ? GREEN : p.n === paso ? '#fff' : 'rgba(255,255,255,0.12)',
-              color: p.n < paso ? '#fff' : p.n === paso ? NAVY : 'rgba(255,255,255,0.35)',
-              boxShadow: p.n === paso ? '0 0 0 2px rgba(255,255,255,0.25)' : 'none',
-              transition: 'all 0.3s ease',
-            }}>
-              {p.n < paso ? '✓' : p.n}
-            </div>
-            <span style={{
-              fontSize: 8, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.2px',
-              color: p.n < paso ? GREEN_LIGHT : p.n === paso ? '#fff' : 'rgba(255,255,255,0.3)',
-            }}>{p.label}</span>
-          </button>
-          {i < pasos.length - 1 && (
-            <div style={{
-              height: 1.5, flex: 1, borderRadius: 1, marginBottom: 12,
-              background: p.n < paso ? GREEN : 'rgba(255,255,255,0.12)',
-              transition: 'background 0.3s ease',
-            }} />
-          )}
-        </React.Fragment>
-      ))}
-    </div>
-  )
-}
-
 export default function App() {
   const [mostrarBienvenida, setMostrarBienvenida]           = useState(true)
   const [mostrarOnboarding, setMostrarOnboarding]           = useState(
@@ -139,7 +88,7 @@ export default function App() {
   const [rol, setRol]                                       = useState(null)
   const [ciudadUsuario, setCiudadUsuario]                   = useState('Tegucigalpa')
   const [cargandoSesion, setCargandoSesion]                 = useState(true)
-  const [vista, setVista]                                   = useState('mapa')
+  const [vista, setVista]                                   = useState('inicio')
   const [banner, setBanner]                                 = useState(null)
   const [mostrarBanner, setMostrarBanner]                   = useState(false)
   const [segundos, setSegundos]                             = useState(10)
@@ -147,6 +96,7 @@ export default function App() {
   const [perfil, setPerfil]                                 = useState(null)
   const [mostrarInvitar, setMostrarInvitar]                 = useState(false)
   const [copiado, setCopiado]                               = useState(false)
+  const [abrirCargaFactura, setAbrirCargaFactura]             = useState(false)
   const [modoRecuperacion, setModoRecuperacion]             = useState(false)
   const [nuevaPassword, setNuevaPassword]                   = useState('')
   const [actualizando, setActualizando]                     = useState(false)
@@ -154,10 +104,6 @@ export default function App() {
   const [mostrarBienvenidaPersonal, setMostrarBienvenidaPersonal] = useState(false)
   const [mostrarInstalar, setMostrarInstalar]               = useState(false)
   const [promptInstalacion, setPromptInstalacion]           = useState(null)
-  const [pasoActual, setPasoActual]                         = useState(() => {
-    const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
-    return g === 3 ? 2 : g
-  })
 
   // Tokens de tema
   const bg         = darkMode ? DARK_BG   : BG
@@ -268,7 +214,7 @@ export default function App() {
 
   async function cerrarSesion() {
     await supabase.auth.signOut()
-    setVista('mapa')
+    setVista('inicio')
   }
 
   // ─── Pantallas especiales ──────────────────────────────────
@@ -386,9 +332,11 @@ export default function App() {
   }
 
   const tabs = [
-    { id: 'mapa',        label: 'Estaciones', icon: MapPin },
-    { id: 'cliente',     label: 'Mi cuenta',  icon: User },
+    { id: 'inicio',      label: 'Inicio',      icon: Home },
+    { id: 'mapa',        label: 'Mapa',        icon: MapPin },
+    { id: 'tarjeta',     label: 'Mi tarjeta',  icon: CreditCard },
     { id: 'enermonedas', label: 'Enermonedas', icon: Coins },
+    { id: 'cliente',     label: 'Mi cuenta',   icon: User },
     ...(rol === 'admin' ? [{ id: 'admin', label: 'Admin', icon: LayoutDashboard }] : []),
   ]
 
@@ -589,24 +537,14 @@ export default function App() {
           </div>
         )}
 
-        {/* ── Indicador de progreso global ── */}
-        {sesion && (
-          <IndicadorGlobal
-            paso={pasoActual}
-            onClickPaso={(n, tab) => {
-              setPasoActual(n)
-              localStorage.setItem('enp_paso_actual', String(n))
-              setVista(tab)
-            }}
-          />
-        )}
-
         {/* ── Contenido ── */}
         <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
           <Suspense fallback={<Spinner />}>
-            {vista === 'mapa'        && <VistaMapa        ciudad={ciudadUsuario} darkMode={darkMode} />}
+            {vista === 'inicio'      && <VistaInicio usuario={sesion.user} ciudad={ciudadUsuario} darkMode={darkMode} onNavigate={setVista} onSubirFactura={() => { setAbrirCargaFactura(true); setVista('cliente') }} />}
+            {vista === 'mapa'        && <VistaMapa ciudad={ciudadUsuario} darkMode={darkMode} />}
+            {vista === 'tarjeta'     && <VistaTarjeta usuario={sesion.user} darkMode={darkMode} />}
             {vista === 'enermonedas' && <VistaEnermonedas usuario={sesion.user} />}
-            {vista === 'cliente'     && <VistaCliente     usuario={sesion.user} darkMode={darkMode} irATab={setVista} onPasoChange={setPasoActual} />}
+            {vista === 'cliente'     && <VistaCliente usuario={sesion.user} darkMode={darkMode} irATab={setVista} abrirCarga={abrirCargaFactura} onCargaAbierta={() => setAbrirCargaFactura(false)} />}
             {vista === 'admin'       && rol === 'admin' && <VistaAdmin darkMode={darkMode} />}
           </Suspense>
         </div>
