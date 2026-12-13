@@ -51,7 +51,6 @@ export default function CarruselPromociones({ darkMode = false }) {
         ) : (
           <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', minHeight: 154, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
             {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-            <span style={{ position: 'absolute', inset: 0, background: actual.imagen_url ? 'linear-gradient(90deg,rgba(5,20,35,.28) 0%,rgba(5,20,35,.08) 48%,rgba(5,20,35,0) 100%)' : 'linear-gradient(120deg,rgba(5,20,35,.18),rgba(5,20,35,.02))' }} />
             <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 154, maxWidth: '78%', padding: '20px 18px' }}>
               <span style={{ fontSize: 17, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
               {actual.descripcion && <span style={{ fontSize: 11, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}
