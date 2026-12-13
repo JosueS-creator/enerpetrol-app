@@ -447,8 +447,8 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     setGenerandoReporte(false)
     const periodo = lista || []
     const aprobadas = periodo.filter((f) => f.estado === 'aprobada')
-    const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)
-    const wb = XLSX.utils.book_new()    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Mi reporte - Enerpetrol'], ['Periodo', etiqueta.replace(/_/g,' ')], [],
       ['Total facturas', periodo.length], ['Aprobadas', aprobadas.length],
       ['Total galones', total], ['Enermonedas', Math.floor(total)],
@@ -898,6 +898,3 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
           </div>
         </div>
       )}
-    </div>
-  )
-}
