@@ -33,23 +33,23 @@ export default function DecoracionNavidena() {
           100% { transform: translate3d(22px,110vh,0) rotate(250deg); opacity: 0; }
         }
         @keyframes epSantaFlight {
-          0% { transform: translate3d(110vw,0,0); }
-          100% { transform: translate3d(-260px,-12px,0); }
+          0% { transform: translate3d(105vw,0,0); }
+          100% { transform: translate3d(-320px,-10px,0); }
         }
         .ep-xmas-sleigh {
-          position:absolute; top:17%; left:0; width:220px; height:auto;
-          opacity:.72; filter:drop-shadow(0 2px 5px rgba(10,24,42,.45));
-          animation:epSantaFlight 34s linear infinite;
+          position:absolute; top:13%; left:0; width:300px; height:auto;
+          opacity:1; filter:drop-shadow(0 0 4px rgba(255,239,190,.95)) drop-shadow(0 3px 7px rgba(0,0,0,.75));
+          animation:epSantaFlight 19s linear infinite;
           will-change:transform;
         }
         .ep-xmas-snow { position:absolute; top:-28px; color:rgba(255,255,255,.88); text-shadow:0 1px 8px rgba(255,255,255,.42); animation:epSnowFall linear infinite; user-select:none; will-change:transform,opacity; }
         .ep-xmas-lights { position:absolute; top:0; left:0; right:0; height:4px; opacity:.95; background:linear-gradient(90deg,#B52B3B 0 12%,#E8C46A 12% 24%,#167A54 24% 36%,#B52B3B 36% 48%,#E8C46A 48% 60%,#167A54 60% 72%,#B52B3B 72% 84%,#E8C46A 84% 92%,#167A54 92%); box-shadow:0 2px 9px rgba(232,196,106,.32); }
-        @media (prefers-reduced-motion: reduce) { .ep-xmas-snow,.ep-xmas-sleigh { animation:none; display:none; } }
+        @media (prefers-reduced-motion: reduce) { .ep-xmas-snow { animation:none; display:none; } .ep-xmas-sleigh { animation:none; transform:translateX(8vw); } }
       `}</style>
       <div aria-hidden="true" style={{ position:'absolute', inset:0, zIndex:0, overflow:'hidden', pointerEvents:'none' }}>
         <div className="ep-xmas-lights" />
         <svg className="ep-xmas-sleigh" viewBox="0 0 360 112" role="presentation" focusable="false">
-          <g fill="#10243A" stroke="#10243A" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="#F4D58A" stroke="#70451D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             {/* Reno líder y renos de tiro */}
             <path d="M20 53l-7-13 3-2 8 11 3-12 3 1-1 15 10 6-2 4-13-4-8 8-3-2 6-10z" />
             <path d="M57 50l-5-12 3-2 7 11 3-11 3 1-1 14 9 6-2 4-12-4-8 7-3-2 6-10z" />
