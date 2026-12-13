@@ -1,14 +1,27 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 
 // Temporada navideña en horario de Honduras (UTC-6):
-// activa del 1 al 25 de diciembre de 2026 y se oculta al llegar
-// el 26 de diciembre a las 00:00:00 (después de las 11:59 p. m. del 25).
+// activa del 1 al 25 de diciembre de 2026 y desaparece el 25 de diciembre a las 11:59 p. m.
 const INICIO_NAVIDAD = Date.UTC(2026, 11, 1, 6, 0, 0)
-const FIN_NAVIDAD = Date.UTC(2026, 11, 26, 6, 0, 0)
+const FIN_NAVIDAD = Date.UTC(2026, 11, 26, 5, 59, 0)
 
 export default function DecoracionNavidena() {
-  const ahora = Date.now()
-  if (ahora < INICIO_NAVIDAD || ahora >= FIN_NAVIDAD) return null
+  const [activa, setActiva] = useState(() => {
+    const ahora = Date.now()
+    return ahora >= INICIO_NAVIDAD && ahora < FIN_NAVIDAD
+  })
+
+  useEffect(() => {
+    const restante = FIN_NAVIDAD - Date.now()
+    if (restante <= 0) {
+      setActiva(false)
+      return undefined
+    }
+    const temporizador = window.setTimeout(() => setActiva(false), restante)
+    return () => window.clearTimeout(temporizador)
+  }, [])
+
+  if (!activa) return null
 
   return (
     <>
