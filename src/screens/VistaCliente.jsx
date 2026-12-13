@@ -843,3 +843,6 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
           </div>
         </div>
       )}
+    </div>
+  )
+}
