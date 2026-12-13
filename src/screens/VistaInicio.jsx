@@ -125,8 +125,8 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       <div style={{ position: 'relative', zIndex: 1 }}>
       <div style={{ marginBottom: 16 }}>
         <p style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 7, padding: '5px 10px', borderRadius: 99, color: '#FFE7A3', background: 'linear-gradient(110deg,rgba(139,25,39,.72),rgba(18,91,64,.72))', border: '1px solid rgba(255,220,145,.42)', fontSize: 10, fontWeight: 800, letterSpacing: '.45px', boxShadow: '0 3px 10px rgba(0,0,0,.16)' }}>🎄 TEMPORADA NAVIDEÑA</p>
-        <p style={{ fontSize: 12, color: 'rgba(255,255,255,.72)' }}>Tu ahorro comienza aquí</p>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: textPrimary, letterSpacing: '-0.5px' }}>
+        <p style={{ fontSize: 12, color: '#E4F1FA', fontWeight: 600, textShadow: '0 1px 5px rgba(0,0,0,.55)' }}>Tu ahorro comienza aquí</p>
+        <h1 style={{ fontSize: 24, fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.5px', textShadow: '0 2px 8px rgba(0,0,0,.65)' }}>
           {perfil?.nombre ? '¡Hola, ' + perfil.nombre + '!' : '¡Hola!'}
         </h1>
       </div>
@@ -243,8 +243,8 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
               {tipo === 'moneda' ? <MonedaAnimada size={48} /> : <span style={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 12, color: tinta, background: 'linear-gradient(145deg,rgba(255,255,255,.95),rgba(220,232,241,.72))', boxShadow: `0 3px 0 ${tinta}45, 0 5px 9px rgba(8,25,42,.2), inset 0 1px 2px #fff` }}><Icono size={23} strokeWidth={2.5} style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.16))' }} /></span>}
             </span>
             <span style={{ display: 'block', marginTop: 12 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: textPrimary, lineHeight: 1.25, textShadow: 'none' }}>{titulo}</span>
-              <span style={{ display: 'block', fontSize: 10, color: textMuted, marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: darkMode ? '#F5FAFF' : '#102A43', lineHeight: 1.25, textShadow: darkMode ? '0 1px 2px rgba(0,0,0,.35)' : 'none' }}>{titulo}</span>
+              <span style={{ display: 'block', fontSize: 10, color: darkMode ? '#D5E3ED' : '#40596D', marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
             </span>
           </button>
         ))}
