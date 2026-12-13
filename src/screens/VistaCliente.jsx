@@ -132,11 +132,7 @@ async function leerGalonesDeFactura(archivo) {
     ? { galones: cantidad, error: '' }
     : { galones: null, error: data?.error ? 'No se pudo leer la cantidad. Ingresa los galones manualmente.' : '' }
 }
-export default function VistaCliente({ usuario, irATab, onPasoChange, abrirCarga = false, onCargaAbierta }) {
-  const [pasoActual, setPasoActual] = useState(() => {
-    const g = parseInt(localStorage.getItem('enp_paso_actual') || '1')
-    return g === 3 ? 2 : g
-  })
+export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCargaAbierta }) {
   const [perfil,               setPerfil]               = useState(null)
   const [facturas,             setFacturas]             = useState([])
   const [estaciones,           setEstaciones]           = useState([])
@@ -168,12 +164,6 @@ export default function VistaCliente({ usuario, irATab, onPasoChange, abrirCarga
   const [eliminandoCuenta,     setEliminandoCuenta]     = useState(false)
   const [confirmacionTexto,    setConfirmacionTexto]    = useState('')
   const [verTodasFacturas,     setVerTodasFacturas]     = useState(false)
-
-  function avanzarPaso(n) {
-    setPasoActual(n)
-    localStorage.setItem('enp_paso_actual', String(n))
-    onPasoChange && onPasoChange(n)
-  }
 
   async function cargarDatos() {
     const { data: p } = await supabase.from('perfiles').select('*').eq('id', usuario.id).single()
@@ -367,7 +357,6 @@ export default function VistaCliente({ usuario, irATab, onPasoChange, abrirCarga
       setFacturaRecienSubida(facturaData)
       cerrarSheet()
       setMostrarCalificacion(true)
-      avanzarPaso(4)
       cargarDatos()
     } catch {
       if (archivoSubido) {
@@ -630,108 +619,6 @@ export default function VistaCliente({ usuario, irATab, onPasoChange, abrirCarga
           )}
         </div>
       )}
-
-      {/* ══ ACCIÓN PRINCIPAL — 4 pasos ══ */}
-      <div style={{ padding: '16px 16px 0' }}>
-
-        {/* PASO 1 */}
-        {pasoActual === 1 && (
-          <div style={{ background: '#fff', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', marginBottom: 4 }}>
-            <div style={{ padding: '22px 22px 20px', textAlign: 'center' }}>
-              <div style={{ fontSize: 48, marginBottom: 12 }}>⛽</div>
-              <p style={{ fontSize: 19, fontWeight: 700, color: NAVY, marginBottom: 6 }}>¡Vamos a ahorrar!</p>
-              <p style={{ fontSize: 13, color: TEXT_MUTED, marginBottom: 22, lineHeight: 1.5 }}>
-                Encuentra una gasolinera participante<br/>y obtén tu descuento hoy mismo.
-              </p>
-              <button className="btn-3d" onClick={() => { avanzarPaso(2); irATab && irATab('mapa') }}>
-                <MapPin size={18} /> Ver estaciones
-              </button>
-            </div>
-            <div style={{ padding: '12px 22px 16px', background: '#F8FAFC', borderTop: '1px solid #E8EDF2' }}>
-              <p style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center' }}>
-                ¿Ya encontraste tu gasolinera?{' '}
-                <button onClick={() => avanzarPaso(2)} style={{ color: GREEN, fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer', fontSize: 11 }}>
-                  Ir al paso 2 →
-                </button>
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* PASO 2 */}
-        {pasoActual === 2 && (
-          <div style={{ background: '#fff', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', marginBottom: 4 }}>
-            <div style={{ background: 'linear-gradient(135deg, #0F2A4A, #1A3D6B)', padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ background: 'rgba(91,174,47,0.25)', border: '1px solid rgba(91,174,47,0.4)', borderRadius: 99, padding: '3px 10px', fontSize: 10, fontWeight: 700, color: '#8FCB4D', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Paso 2 de 3
-              </span>
-              <p style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>Muestra tu tarjeta al bombero</p>
-            </div>
-            <div style={{ padding: 14 }}>
-              <div className="tarjeta-glow-wrap">
-                <div className="tarjeta-glow-inner">
-                  <TarjetaDigital cliente={perfil} />
-                </div>
-              </div>
-            </div>
-            <div style={{ margin: '0 14px 14px', padding: '12px 14px', background: 'rgba(91,174,47,0.07)', border: '1px solid rgba(91,174,47,0.2)', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontSize: 20 }}>💬</span>
-              <p style={{ fontSize: 12, color: NAVY, fontWeight: 600, lineHeight: 1.4 }}>
-                Muéstrale esta tarjeta al bombero <strong>antes</strong> de comenzar a cargar combustible.
-              </p>
-            </div>
-            <div style={{ padding: '0 14px 18px' }}>
-              <button className="btn-3d" onClick={() => { avanzarPaso(3); abrirSheet() }}>
-                <Camera size={18} /> Ya cargué — Subir mi factura
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* PASO 3 */}
-        {pasoActual === 3 && (
-          <div style={{ background: '#fff', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', marginBottom: 4 }}>
-            <div style={{ padding: '22px 22px 20px', textAlign: 'center' }}>
-              <div style={{ fontSize: 48, marginBottom: 12 }}>📄</div>
-              <p style={{ fontSize: 19, fontWeight: 700, color: NAVY, marginBottom: 6 }}>¿Ya cargaste combustible?</p>
-              <p style={{ fontSize: 13, color: TEXT_MUTED, marginBottom: 22, lineHeight: 1.5 }}>
-                Sube la foto de tu factura para registrar<br/>tu compra y ganar Enermonedas.
-              </p>
-              <button className="btn-3d" onClick={abrirSheet}>
-                <Camera size={18} /> Subir mi factura
-              </button>
-            </div>
-            <div style={{ padding: '12px 22px 16px', background: '#F8FAFC', borderTop: '1px solid #E8EDF2' }}>
-              <p style={{ fontSize: 11, color: TEXT_MUTED, textAlign: 'center' }}>
-                <button onClick={() => avanzarPaso(2)} style={{ color: TEXT_MUTED, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', fontSize: 11 }}>
-                  ← Volver a la tarjeta
-                </button>
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* PASO 4 */}
-        {pasoActual === 4 && (
-          <div style={{ background: 'linear-gradient(135deg, #0F2A4A 0%, #1A3D6B 100%)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.12)', marginBottom: 4 }}>
-            <div style={{ padding: '28px 22px', textAlign: 'center' }}>
-              <div style={{ fontSize: 56, marginBottom: 14 }}>🎉</div>
-              <p style={{ fontSize: 20, fontWeight: 700, color: '#fff', marginBottom: 8 }}>¡Listo!</p>
-              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>Tu compra ya está registrada.</p>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(91,174,47,0.2)', border: '1px solid rgba(91,174,47,0.4)', borderRadius: 99, padding: '6px 16px', marginBottom: 22, fontSize: 13, fontWeight: 700, color: '#8FCB4D' }}>
-                <Zap size={14} /> Enermonedas en camino
-              </div>
-              <button className="btn-3d" onClick={() => irATab && irATab('enermonedas')}>
-                <Zap size={18} /> Ver mis Enermonedas
-              </button>
-              <button onClick={() => avanzarPaso(1)}
-                style={{ marginTop: 12, width: '100%', padding: '12px', borderRadius: 14, border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-                Nueva carga
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* ══ CONTENIDO SECUNDARIO ══ */}
       <div style={{ padding: '20px 16px 0' }}>
