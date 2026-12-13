@@ -38,6 +38,42 @@ export default function CarruselPromociones({ darkMode = false }) {
 
   return (
     <section aria-label="Promociones" style={{ marginBottom: 18 }}>
+      <style>{`
+        @keyframes promoSlideInLeft {
+          from { opacity: .55; transform: translate3d(34px, 0, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes promoGlowSweep {
+          0% { opacity: 0; transform: translate3d(150%, 0, 0) skewX(-18deg); }
+          18% { opacity: .85; }
+          100% { opacity: 0; transform: translate3d(-360%, 0, 0) skewX(-18deg); }
+        }
+        .promo-slide-in {
+          position: relative;
+          width: 100%;
+          min-height: 154px;
+          overflow: hidden;
+          isolation: isolate;
+          animation: promoSlideInLeft .62s cubic-bezier(.22,.75,.25,1) both;
+        }
+        .promo-slide-in::after {
+          content: "";
+          position: absolute;
+          z-index: 2;
+          top: -25%;
+          bottom: -25%;
+          left: 0;
+          width: 28%;
+          pointer-events: none;
+          background: linear-gradient(90deg, transparent, rgba(143,203,77,.18) 25%, rgba(173,255,224,.72) 50%, rgba(143,203,77,.2) 75%, transparent);
+          filter: blur(9px);
+          opacity: 0;
+          animation: promoGlowSweep .78s ease-out .05s both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .promo-slide-in, .promo-slide-in::after { animation: none !important; }
+        }
+      `}</style>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <Sparkles size={15} color="#8FCB4D" />
@@ -46,19 +82,21 @@ export default function CarruselPromociones({ darkMode = false }) {
         {items.length > 1 && <span style={{ fontSize: 10, color: darkMode ? '#B7C9D7' : '#647789' }}>{indice + 1} / {items.length}</span>}
       </div>
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, minHeight: 154, background: 'linear-gradient(125deg,#071B30 0%,#0F2A4A 45%,#17634A 100%)', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 12px 28px rgba(4,24,42,.24)' }}>
-        {actual.video_url && reproducir ? (
-          <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 220, objectFit: 'cover' }} />
-        ) : (
-          <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', minHeight: 154, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
-            {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-            <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 154, maxWidth: '78%', padding: '20px 18px' }}>
-              <span style={{ fontSize: 17, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
-              {actual.descripcion && <span style={{ fontSize: 11, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}
-              {actual.es_placeholder && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', padding: '6px 10px', borderRadius: 99, background: 'rgba(143,203,77,.2)', color: '#C5F28A', fontSize: 9, fontWeight: 850, letterSpacing: '.8px' }}>PRÓXIMAMENTE</span>}
-              {actual.video_url && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 10, fontWeight: 800 }}><Play size={12} fill="currentColor" /> VER VIDEO</span>}
-            </span>
-          </button>
-        )}
+        <div key={actual.id} className="promo-slide-in">
+          {actual.video_url && reproducir ? (
+            <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 220, objectFit: 'cover' }} />
+          ) : (
+            <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', minHeight: 154, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
+              {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+              <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 154, maxWidth: '78%', padding: '20px 18px' }}>
+                <span style={{ fontSize: 17, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
+                {actual.descripcion && <span style={{ fontSize: 11, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}
+                {actual.es_placeholder && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', padding: '6px 10px', borderRadius: 99, background: 'rgba(143,203,77,.2)', color: '#C5F28A', fontSize: 9, fontWeight: 850, letterSpacing: '.8px' }}>PRÓXIMAMENTE</span>}
+                {actual.video_url && <span style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 10, fontWeight: 800 }}><Play size={12} fill="currentColor" /> VER VIDEO</span>}
+              </span>
+            </button>
+          )}
+        </div>
         {items.length > 1 && <>
           <button aria-label="Promoción anterior" onClick={() => avanzar(-1)} style={{ position: 'absolute', zIndex: 3, top: '50%', left: 8, transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 99, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(0,0,0,.28)', color: '#fff', display: 'grid', placeItems: 'center' }}><ChevronLeft size={17} /></button>
           <button aria-label="Siguiente promoción" onClick={() => avanzar(1)} style={{ position: 'absolute', zIndex: 3, top: '50%', right: 8, transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 99, border: '1px solid rgba(255,255,255,.3)', background: 'rgba(0,0,0,.28)', color: '#fff', display: 'grid', placeItems: 'center' }}><ChevronRight size={17} /></button>
