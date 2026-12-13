@@ -53,6 +53,8 @@ export default function DecoracionNavidena() {
       <div aria-hidden="true" style={{ position:'absolute', inset:0, overflow:'visible', pointerEvents:'none' }}>
         <div className="ep-xmas-lights" />
         <svg className="ep-xmas-sleigh" viewBox="0 0 360 112" role="presentation" focusable="false">
+          {/* Espejo horizontal: renos al frente, trineo detrás y Santa mirando hacia el avance */}
+          <g transform="translate(360 0) scale(-1 1)">
           <g fill="#F4D58A" stroke="#70451D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             {/* Reno líder y renos de tiro */}
             <path d="M20 53l-7-13 3-2 8 11 3-12 3 1-1 15 10 6-2 4-13-4-8 8-3-2 6-10z" />
@@ -70,11 +72,14 @@ export default function DecoracionNavidena() {
             <path d="M158 39q5-18 23-13 15 5 13 25l-28 1z" />
             <circle cx="178" cy="20" r="9" />
             <path d="M170 15q-2-14 14-11l12 12-16-4z" />
+            <circle cx="182" cy="19" r="1.3" fill="#3A2418" stroke="none" />
+            <path d="M186 22l4 1-4 2" fill="#F0B27D" stroke="#70451D" strokeWidth="1" />
             <circle cx="195" cy="16" r="4" fill="#F5F7FA" stroke="none" />
             <path d="M164 43q15 8 29 0" fill="none" stroke="#F5F7FA" strokeWidth="4" />
             {/* Sacos de regalos */}
             <path d="M202 49q8-17 18-7 12-8 17 7l-5 12h-27z" />
             <path d="M214 44v17m-6-12q7-7 13 0" fill="none" stroke="#D5B46B" strokeWidth="3" />
+          </g>
           </g>
         </svg>
         {[
