@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { Upload, CheckCircle2, Clock, XCircle, Camera, Download, X, Copy, Check, Bell, Sparkles, AlertCircle, Trash2, MapPin, Zap } from 'lucide-react'
+import { Upload, CheckCircle2, Clock, XCircle, Camera, Download, X, Copy, Check, Bell, Sparkles, AlertCircle, Trash2, MapPin, Zap, ExternalLink } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { supabase } from '../supabaseClient'
 import TarjetaDigital from '../components/TarjetaDigital'
@@ -162,6 +162,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [sheetEstado,          setSheetEstado]          = useState('opciones')
   const [mostrarEliminarCuenta,setMostrarEliminarCuenta]= useState(false)
   const [mostrarOpinionApp, setMostrarOpinionApp] = useState(false)
+  const [mostrarFeedbackGooglePlay, setMostrarFeedbackGooglePlay] = useState(false)
   const [opinionValoracion, setOpinionValoracion] = useState('')
   const [opinionTipo, setOpinionTipo] = useState('general')
   const [opinionTexto, setOpinionTexto] = useState('')
@@ -447,8 +448,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     const periodo = lista || []
     const aprobadas = periodo.filter((f) => f.estado === 'aprobada')
     const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    const wb = XLSX.utils.book_new()    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Mi reporte - Enerpetrol'], ['Periodo', etiqueta.replace(/_/g,' ')], [],
       ['Total facturas', periodo.length], ['Aprobadas', aprobadas.length],
       ['Total galones', total], ['Enermonedas', Math.floor(total)],
@@ -667,6 +667,17 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
           <Sparkles size={18} style={{ color: GREEN }} />
         </button>
 
+        {/* Feedback privado de Google Play para beta testers */}
+        <button onClick={() => setMostrarFeedbackGooglePlay(true)}
+          className="w-full rounded-2xl border p-4 mb-4 flex items-center justify-between text-left"
+          style={{ borderColor: '#4285F4' + '55', background: CARD }}>
+          <div>
+            <p className="text-sm font-bold" style={{ color: NAVY }}>Enviar comentarios privados a Google Play</p>
+            <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Comparte tu experiencia como beta tester</p>
+          </div>
+          <ExternalLink size={18} style={{ color: '#4285F4' }} />
+        </button>
+
         {/* Notificaciones */}
         {'Notification' in window && !notifActivadas && (
           <button onClick={activarNotificaciones} disabled={activandoNotif}
@@ -813,6 +824,43 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
               <p className="text-[10px] mt-3 text-center" style={{ color: TEXT_MUTED }}>Este comentario llega al equipo de Enerpetrol; no se publica automáticamente en Google Play.</p>
               <a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa&showAllReviews=true" target="_blank" rel="noopener noreferrer" className="block text-center text-xs font-semibold mt-3" style={{ color: GREEN }}>También puedes valorar Enerpetrol en Google Play</a>
             </>}
+          </div>
+        </div>
+      )}
+
+      {/* Modal instrucciones de feedback privado de Google Play */}
+      {mostrarFeedbackGooglePlay && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 px-5" style={{ background: 'rgba(0,0,0,0.62)' }}>
+          <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: CARD, maxHeight: '88dvh', overflowY: 'auto' }}>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-base font-bold" style={{ color: NAVY }}>Comentarios privados de la beta</h3>
+              <button onClick={() => setMostrarFeedbackGooglePlay(false)} aria-label="Cerrar">
+                <X size={20} style={{ color: TEXT_MUTED }} />
+              </button>
+            </div>
+            <div className="rounded-xl p-3 mb-4" style={{ background: '#4285F4' + '12', border: '1px solid #4285F4' + '35' }}>
+              <p className="text-xs font-semibold" style={{ color: NAVY }}>
+                Este canal es distinto al formulario interno de Enerpetrol.
+              </p>
+              <p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>
+                Google Play recibe tu comentario de forma privada para el equipo desarrollador. No se publica como una reseña ni modifica la calificación pública de la aplicación mientras participas en la prueba cerrada.
+              </p>
+            </div>
+            <p className="text-sm font-bold mb-2" style={{ color: NAVY }}>¿Cómo enviar tu comentario?</p>
+            <ol className="list-decimal pl-5 space-y-2 text-xs mb-4" style={{ color: TEXT_MUTED }}>
+              <li>Confirma que estás inscrito como tester y que instalaste Enerpetrol desde Google Play.</li>
+              <li>Abre la ficha de Enerpetrol en Google Play con la misma cuenta de Google que utilizaste para unirte a la prueba.</li>
+              <li>Busca la opción de comentarios privados o feedback para testers y escribe tu experiencia.</li>
+              <li>Envía el comentario desde Google Play. El equipo de Enerpetrol podrá revisarlo en Play Console.</li>
+            </ol>
+            <a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa" target="_blank" rel="noopener noreferrer"
+              className="w-full rounded-xl py-3 text-sm font-bold text-white flex items-center justify-center gap-2"
+              style={{ background: '#1A73E8' }}>
+              <ExternalLink size={16} /> Abrir Enerpetrol en Google Play
+            </a>
+            <p className="text-[10px] mt-3 text-center" style={{ color: TEXT_MUTED }}>
+              Si Google Play solo te muestra la opción de publicar una reseña, no la envíes como reseña pública: vuelve a comprobar que estás usando la cuenta inscrita en la prueba beta.
+            </p>
           </div>
         </div>
       )}
