@@ -317,6 +317,9 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
                   )}
                 </div>
                 {seleccion.direccion && <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>{seleccion.direccion}</p>}
+                <p className="text-xs font-semibold mt-1" style={{ color: seleccion.modalidad_tarjeta === 'digital' ? '#A8E6A0' : seleccion.modalidad_tarjeta === 'fisica' ? '#FFD58A' : 'rgba(255,255,255,0.72)' }}>
+                  {seleccion.modalidad_tarjeta === 'digital' ? 'Acepta tarjeta digital' : seleccion.modalidad_tarjeta === 'fisica' ? 'Requiere tarjeta física' : 'Modalidad de tarjeta por confirmar'}
+                </p>
                 {ubicacion && (
                   <p className="text-xs font-semibold mt-1" style={{ color: '#8FCB4D' }}>
                     {distanciaKm(ubicacion.lat, ubicacion.lng, seleccion.lat, seleccion.lng).toFixed(1)} km de distancia
