@@ -84,7 +84,7 @@ export default function CarruselPromociones({ darkMode = false }) {
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 20, minHeight: 154, background: 'linear-gradient(125deg,#071B30 0%,#0F2A4A 45%,#17634A 100%)', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 12px 28px rgba(4,24,42,.24)' }}>
         <div key={actual.id} className="promo-slide-in">
           {actual.video_url && reproducir ? (
-            <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 330, objectFit: 'cover' }} />
+            <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 330, objectFit: 'contain' }} />
           ) : (
             <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', minHeight: 260, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
               {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
