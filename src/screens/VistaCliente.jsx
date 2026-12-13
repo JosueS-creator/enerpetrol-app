@@ -161,6 +161,13 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [mostrarSheet,         setMostrarSheet]         = useState(false)
   const [sheetEstado,          setSheetEstado]          = useState('opciones')
   const [mostrarEliminarCuenta,setMostrarEliminarCuenta]= useState(false)
+  const [mostrarOpinionApp, setMostrarOpinionApp] = useState(false)
+  const [opinionValoracion, setOpinionValoracion] = useState('')
+  const [opinionTipo, setOpinionTipo] = useState('general')
+  const [opinionTexto, setOpinionTexto] = useState('')
+  const [enviandoOpinion, setEnviandoOpinion] = useState(false)
+  const [errorOpinion, setErrorOpinion] = useState('')
+  const [opinionEnviada, setOpinionEnviada] = useState(false)
   const [eliminandoCuenta,     setEliminandoCuenta]     = useState(false)
   const [confirmacionTexto,    setConfirmacionTexto]    = useState('')
   const [verTodasFacturas,     setVerTodasFacturas]     = useState(false)
@@ -389,6 +396,29 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     })
     setEnviandoCalificacion(false); setMostrarCalificacion(false)
     setCalificacion(null); setComentario(''); setFacturaRecienSubida(null)
+  }
+
+  async function enviarOpinionApp() {
+    if (!opinionValoracion || opinionTexto.trim().length < 3) {
+      setErrorOpinion('Selecciona una valoración y escribe al menos 3 caracteres.')
+      return
+    }
+    setEnviandoOpinion(true)
+    setErrorOpinion('')
+    const { error } = await supabase.from('opiniones_app').insert({
+      usuario_id: usuario.id,
+      calificacion: opinionValoracion,
+      tipo: opinionTipo,
+      comentario: opinionTexto.trim(),
+      version_app: 'Enerpetrol PWA/TWA',
+      plataforma: /Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iOS' : 'Web',
+    })
+    setEnviandoOpinion(false)
+    if (error) { setErrorOpinion('No pudimos enviar tu opinión. Inténtalo de nuevo.'); return }
+    setOpinionEnviada(true)
+    setOpinionTexto('')
+    setOpinionValoracion('')
+    setTimeout(() => { setMostrarOpinionApp(false); setOpinionEnviada(false) }, 1800)
   }
 
   async function descargarReporte(tipo) {
@@ -623,6 +653,14 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       {/* ══ CONTENIDO SECUNDARIO ══ */}
       <div style={{ padding: '20px 16px 0' }}>
 
+        {/* Opinión sobre Enerpetrol */}
+        <button onClick={() => { setMostrarOpinionApp(true); setErrorOpinion(''); setOpinionEnviada(false) }}
+          className="w-full rounded-2xl border p-4 mb-4 flex items-center justify-between text-left"
+          style={{ borderColor: GREEN + '55', background: CARD }}>
+          <div><p className="text-sm font-bold" style={{ color: NAVY }}>Comparte tu opinión sobre Enerpetrol</p><p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Ayúdanos a mejorar la aplicación</p></div>
+          <Sparkles size={18} style={{ color: GREEN }} />
+        </button>
+
         {/* Notificaciones */}
         {'Notification' in window && !notifActivadas && (
           <button onClick={activarNotificaciones} disabled={activandoNotif}
@@ -750,6 +788,28 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
           <p className="text-xs text-center mt-2" style={{ color: '#9AA5AE' }}>Esta acción es permanente y no se puede deshacer</p>
         </div>
       </div>
+
+      {/* Modal opinión sobre la aplicación */}
+      {mostrarOpinionApp && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 px-5" style={{ background: 'rgba(0,0,0,0.62)' }}>
+          <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: CARD, maxHeight: '88dvh', overflowY: 'auto' }}>
+            <div className="flex items-center justify-between mb-2"><h3 className="text-base font-bold" style={{ color: NAVY }}>Tu opinión sobre Enerpetrol</h3><button onClick={() => setMostrarOpinionApp(false)} aria-label="Cerrar"><X size={20} style={{ color: TEXT_MUTED }} /></button></div>
+            {opinionEnviada ? <div className="py-8 text-center"><CheckCircle2 size={36} style={{ color: GREEN, margin: '0 auto 12px' }} /><p className="font-bold" style={{ color: NAVY }}>¡Gracias por ayudarnos!</p><p className="text-xs mt-1" style={{ color: TEXT_MUTED }}>Tu opinión fue enviada al equipo de Enerpetrol.</p></div> : <>
+              <p className="text-xs mb-3" style={{ color: TEXT_MUTED }}>¿Cómo ha sido tu experiencia usando la aplicación?</p>
+              <div className="grid grid-cols-4 gap-2 mb-4">{[{v:'malo',e:'😞',l:'Mala'},{v:'regular',e:'😐',l:'Regular'},{v:'bueno',e:'😊',l:'Buena'},{v:'excelente',e:'🤩',l:'Excelente'}].map(x => <button key={x.v} onClick={() => setOpinionValoracion(x.v)} className="rounded-xl py-2 border" style={{ borderColor: opinionValoracion === x.v ? GREEN : BORDER, background: opinionValoracion === x.v ? GREEN + '14' : CARD }}><span className="block text-xl">{x.e}</span><span className="text-[10px]" style={{ color: NAVY }}>{x.l}</span></button>)}</div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: NAVY }}>Tipo de comentario</label>
+              <select value={opinionTipo} onChange={e => setOpinionTipo(e.target.value)} className="w-full rounded-xl border px-3 py-2.5 text-sm mb-3" style={{ borderColor: BORDER, color: NAVY, background: CARD }}><option value="general">Opinión general</option><option value="sugerencia">Sugerencia de mejora</option><option value="problema">Reportar un problema técnico</option></select>
+              <label className="block text-xs font-semibold mb-1" style={{ color: NAVY }}>Cuéntanos tu experiencia</label>
+              <textarea value={opinionTexto} onChange={e => setOpinionTexto(e.target.value)} maxLength={2000} rows={4} placeholder="¿Qué te gusta? ¿Qué podemos mejorar? Si encontraste un error, cuéntanos qué pasó…" className="w-full rounded-xl border px-3 py-2.5 text-sm resize-none mb-1" style={{ borderColor: BORDER, color: NAVY, background: CARD }} />
+              <p className="text-[10px] text-right mb-3" style={{ color: TEXT_MUTED }}>{opinionTexto.length}/2000</p>
+              {errorOpinion && <p role="alert" className="text-xs mb-3" style={{ color: '#DC2626' }}>{errorOpinion}</p>}
+              <button onClick={enviarOpinionApp} disabled={enviandoOpinion} className="w-full rounded-xl py-3 text-sm font-bold text-white disabled:opacity-50" style={{ background: GREEN }}>{enviandoOpinion ? 'Enviando…' : 'Enviar opinión a Enerpetrol'}</button>
+              <p className="text-[10px] mt-3 text-center" style={{ color: TEXT_MUTED }}>Este comentario llega al equipo de Enerpetrol; no se publica automáticamente en Google Play.</p>
+              <a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa&showAllReviews=true" target="_blank" rel="noopener noreferrer" className="block text-center text-xs font-semibold mt-3" style={{ color: GREEN }}>También puedes valorar Enerpetrol en Google Play</a>
+            </>}
+          </div>
+        </div>
+      )}
 
       {/* Modal eliminar cuenta */}
       {mostrarEliminarCuenta && (
