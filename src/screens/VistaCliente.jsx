@@ -361,12 +361,6 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       setEnviado(true); setTimeout(() => setEnviado(false), 2500)
       setFacturaRecienSubida(facturaData)
       cerrarSheet()
-      setOpinionValoracion('')
-      setOpinionTipo('general')
-      setOpinionTexto('')
-      setErrorOpinion('')
-      setOpinionEnviada(false)
-      setMostrarOpinionApp(true)
       cargarDatos()
     } catch {
       if (archivoSubido) {
