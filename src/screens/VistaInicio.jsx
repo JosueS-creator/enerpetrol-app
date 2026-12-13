@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { MapPin, FileUp, Coins, CreditCard, Navigation, AlertCircle, ArrowUpRight } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import CarruselPromociones from '../components/CarruselPromociones'
 import { BORDER, CARD, GREEN, NAVY, TEXT_MUTED, DARK_CARD, DARK_BORDER, DARK_TEXT_MUTED } from '../theme'
 
 function distanciaKm(a, b) {
@@ -19,10 +20,10 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   const [cargandoEstacion, setCargandoEstacion] = useState(false)
   const [saldoVisible, setSaldoVisible] = useState(0)
 
-  const card = darkMode ? DARK_CARD : CARD
+  const card = darkMode ? 'rgba(7,22,37,.78)' : 'rgba(255,255,255,.88)'
   const border = darkMode ? DARK_BORDER : BORDER
-  const textMuted = darkMode ? DARK_TEXT_MUTED : TEXT_MUTED
-  const textPrimary = darkMode ? '#E6EDF3' : NAVY
+  const textMuted = darkMode ? '#C2D3E0' : '#526C7F'
+  const textPrimary = '#FFFFFF'
 
   useEffect(() => {
     let vigente = true
@@ -84,17 +85,28 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   const tarjetaFisica = modalidad === 'fisica'
   const abrirSolicitudFisica = () => window.open('https://enerpetrol-web-eta.vercel.app/tarjeta-fisica', '_blank', 'noopener,noreferrer')
 
+  const botonTarjeta = {
+    titulo: tarjetaDigital ? 'Ver mi tarjeta digital' : tarjetaFisica ? 'Solicitar tarjeta física' : 'Consultar mi tarjeta',
+    detalle: tarjetaDigital ? 'Muéstrala en estaciones digitales' : tarjetaFisica ? 'Solicítala para estaciones que la requieren' : 'Consulta qué modalidad necesitas',
+    icono: CreditCard,
+    accion: tarjetaDigital ? () => onNavigate('tarjeta') : tarjetaFisica ? abrirSolicitudFisica : () => onNavigate('mapa'),
+    fondo: '#EAF0F7',
+    tinta: '#173C5D',
+  }
+
   const botones = [
     { titulo: 'Encuentra mi gasolinera', detalle: 'Ubica estaciones y descuentos', icono: MapPin, accion: () => onNavigate('mapa'), fondo: '#EAF3FF', tinta: '#174A7E' },
     { titulo: 'Sube tu factura', detalle: 'Registra tu compra y gana puntos', icono: FileUp, accion: onSubirFactura, fondo: '#EAF7E8', tinta: '#347A2C' },
     { titulo: 'Mis Enermonedas', detalle: 'Consulta tu saldo y premios', icono: Coins, accion: () => onNavigate('enermonedas'), fondo: '#FFF5DB', tinta: '#956B12' },
-    { titulo: 'Solicitar tarjeta física', detalle: 'Pídela para estaciones que la requieren', icono: CreditCard, accion: abrirSolicitudFisica, fondo: '#EAF0F7', tinta: '#173C5D' },
+    botonTarjeta,
   ]
 
   return (
-    <div style={{ padding: '18px 18px 28px' }}>
+    <div style={{ padding: '18px 18px 28px', minHeight: '100%', background: 'linear-gradient(138deg,#071A2B 0%,#0F2A4A 32%,#145B50 72%,#397B38 100%)', backgroundAttachment: 'fixed', position: 'relative', overflow: 'hidden' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: .22, background: 'linear-gradient(115deg,transparent 18%,rgba(255,255,255,.16) 34%,transparent 49%,rgba(143,203,77,.1) 72%,transparent 88%)' }} />
+      <div style={{ position: 'relative', zIndex: 1 }}>
       <div style={{ marginBottom: 16 }}>
-        <p style={{ fontSize: 12, color: textMuted }}>Tu ahorro comienza aquí</p>
+        <p style={{ fontSize: 12, color: 'rgba(255,255,255,.72)' }}>Tu ahorro comienza aquí</p>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: textPrimary, letterSpacing: '-0.5px' }}>
           {perfil?.nombre ? '¡Hola, ' + perfil.nombre + '!' : '¡Hola!'}
         </h1>
@@ -103,7 +115,8 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       <div style={{
         display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px',
         borderRadius: 20, marginBottom: 14, color: '#fff',
-        background: 'linear-gradient(135deg, #0F2A4A 0%, #1A3D6B 100%)',
+        background: 'linear-gradient(145deg,rgba(255,255,255,.20),rgba(255,255,255,.07) 42%,rgba(4,22,38,.42))',
+        border: '1px solid rgba(255,255,255,.28)', backdropFilter: 'blur(12px)',
         boxShadow: '0 8px 22px rgba(15,42,74,0.18)',
       }}>
         <div className="ep-coin-home" style={{
@@ -126,9 +139,11 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
         </button>
       </div>
 
+      <CarruselPromociones darkMode={darkMode} />
+
       <section style={{
         padding: 16, borderRadius: 18, marginBottom: 16,
-        background: card, border: '1px solid ' + border,
+        background: card, border: '1px solid rgba(255,255,255,.3)', backdropFilter: 'blur(14px)',
         boxShadow: '0 3px 12px rgba(15,42,74,.05)',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 9 }}>
@@ -173,7 +188,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
                 : 'Activa la ubicación para saber qué tipo de tarjeta necesitas en la gasolinera más cercana.'}
             </p>
             <button onClick={() => onNavigate('mapa')}
-              style={{ width: '100%', padding: '12px 14px', borderRadius: 12, border: '1px solid ' + border, background: card, color: textPrimary, fontSize: 13, fontWeight: 700 }}>
+              style={{ width: '100%', padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(255,255,255,.3)', background: card, color: textPrimary, fontSize: 13, fontWeight: 700 }}>
               Buscar gasolineras
             </button>
           </>
@@ -186,7 +201,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
             style={{
               minHeight: 132, padding: '16px 13px', textAlign: 'left',
               display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between',
-              borderRadius: 18, border: '1px solid ' + border, background: card,
+              borderRadius: 18, border: '1px solid rgba(255,255,255,.3)', background: card, backdropFilter: 'blur(12px)',
               boxShadow: '0 4px 13px rgba(15,42,74,.06)',
             }}>
             <span style={{ width: 40, height: 40, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fondo, color: tinta }}>
@@ -200,6 +215,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
         ))}
       </div>
 
+      </div>
       <style>{'@keyframes epCoinHome { 0% { transform: rotateY(0deg) scale(.7); opacity: .4; } 55% { transform: rotateY(360deg) scale(1.12); opacity: 1; } 100% { transform: rotateY(720deg) scale(1); opacity: 1; } }'}</style>
     </div>
   )
