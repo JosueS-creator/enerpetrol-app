@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { MapPin, FileUp, Coins, CreditCard, Navigation, AlertCircle, ArrowUpRight } from 'lucide-react'
+import { MapPin, FileUp, CreditCard, Navigation, AlertCircle, ArrowUpRight } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import CarruselPromociones from '../components/CarruselPromociones'
 import MonedaAnimada from '../components/MonedaAnimada'
@@ -24,7 +24,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   const card = darkMode ? 'rgba(7,22,37,.78)' : 'rgba(255,255,255,.88)'
   const border = darkMode ? DARK_BORDER : BORDER
   const textMuted = darkMode ? '#C2D3E0' : '#526C7F'
-  const textPrimary = '#FFFFFF'
+  const textPrimary = darkMode ? '#F5FAFF' : '#102A43'
 
   useEffect(() => {
     let vigente = true
@@ -96,10 +96,10 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   }
 
   const botones = [
-    { titulo: 'Encuentra mi gasolinera', detalle: 'Ubica estaciones y descuentos', icono: MapPin, accion: () => onNavigate('mapa'), fondo: '#EAF3FF', tinta: '#174A7E' },
-    { titulo: 'Sube tu factura', detalle: 'Registra tu compra y gana puntos', icono: FileUp, accion: onSubirFactura, fondo: '#EAF7E8', tinta: '#347A2C' },
-    { titulo: 'Mis Enermonedas', detalle: 'Consulta tu saldo y premios', icono: Coins, accion: () => onNavigate('enermonedas'), fondo: '#FFF5DB', tinta: '#956B12' },
-    botonTarjeta,
+    { titulo: 'Encuentra mi gasolinera', detalle: 'Ubica estaciones y descuentos', icono: MapPin, tipo: 'mapa', accion: () => onNavigate('mapa'), fondo: '#DCEEFF', tinta: '#174A7E' },
+    { titulo: 'Sube tu factura', detalle: 'Registra tu compra y gana puntos', icono: FileUp, tipo: 'factura', accion: onSubirFactura, fondo: '#DFF3D9', tinta: '#347A2C' },
+    { titulo: 'Mis Enermonedas', detalle: 'Consulta tu saldo y premios', tipo: 'moneda', accion: () => onNavigate('enermonedas'), fondo: '#FFF0C2', tinta: '#956B12' },
+    { ...botonTarjeta, tipo: 'tarjeta' },
   ]
 
   return (
@@ -191,19 +191,27 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       </section>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-        {botones.map(({ titulo, detalle, icono: Icono, accion, fondo, tinta }) => (
+        {botones.map(({ titulo, detalle, icono: Icono, tipo, accion, fondo, tinta }) => (
           <button key={titulo} onClick={accion}
             style={{
               minHeight: 132, padding: '16px 13px', textAlign: 'left',
               display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between',
-              borderRadius: 18, border: '1px solid rgba(255,255,255,.3)', background: card, backdropFilter: 'blur(12px)',
-              boxShadow: '0 4px 13px rgba(15,42,74,.06)',
+              borderRadius: 18,
+              border: darkMode ? '1px solid rgba(190,220,242,.48)' : '1px solid rgba(255,255,255,.95)',
+              background: darkMode
+                ? 'linear-gradient(145deg,#45627A 0%,#243F58 42%,#142D45 100%)'
+                : 'linear-gradient(145deg,#FFFFFF 0%,#E5EDF4 42%,#C5D4E0 100%)',
+              backdropFilter: 'blur(12px)',
+              boxShadow: darkMode
+                ? '0 8px 0 rgba(3,15,27,.55), 0 13px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -2px 4px rgba(2,15,27,.38)'
+                : '0 8px 0 #91A7B8, 0 13px 22px rgba(9,35,57,.2), inset 0 1px 0 #FFFFFF, inset 0 -2px 5px rgba(67,94,116,.22)',
+              transform: 'perspective(700px) rotateX(1deg)',
             }}>
-            <span style={{ width: 40, height: 40, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fondo, color: tinta }}>
-              <Icono size={21} />
+            <span style={{ width: 54, height: 54, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'visible', background: `linear-gradient(145deg,${fondo},${tinta}22)`, border: '1px solid rgba(255,255,255,.85)', boxShadow: `0 5px 0 ${tinta}35, 0 9px 15px rgba(8,25,42,.16), inset 0 1px 0 rgba(255,255,255,.95)`, transform: 'perspective(100px) rotateX(7deg) rotateY(-7deg)' }}>
+              {tipo === 'moneda' ? <MonedaAnimada size={48} /> : <span style={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 12, color: tinta, background: 'linear-gradient(145deg,rgba(255,255,255,.95),rgba(220,232,241,.72))', boxShadow: `0 3px 0 ${tinta}45, 0 5px 9px rgba(8,25,42,.2), inset 0 1px 2px #fff` }}><Icono size={23} strokeWidth={2.5} style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.16))' }} /></span>}
             </span>
             <span style={{ display: 'block', marginTop: 12 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: textPrimary, lineHeight: 1.25 }}>{titulo}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: textPrimary, lineHeight: 1.25, textShadow: 'none' }}>{titulo}</span>
               <span style={{ display: 'block', fontSize: 10, color: textMuted, marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
             </span>
           </button>
