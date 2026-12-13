@@ -341,8 +341,8 @@ export default function App() {
   ]
 
   return (
-    <div style={{ minHeight: '100dvh', width: '100%', display: 'flex', justifyContent: 'center', background: darkMode ? '#010409' : '#E8EBEE' }}>
-      <div style={{ width: '100%', maxWidth: 448, minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: bg }}>
+    <div style={{ minHeight: '100dvh', width: '100%', display: 'flex', flexDirection: 'column', background: bg }}>
+      <div style={{ width: '100%', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: bg }}>
 
         {/* ── Header ── */}
         <div style={{
@@ -569,7 +569,7 @@ export default function App() {
         {/* ── Tab Bar con safe area ── */}
         <div style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 30,
-          maxWidth: 448, margin: '0 auto',
+          width: '100%',
           display: 'flex',
           borderTop: `1px solid ${border}`,
           background: card,
