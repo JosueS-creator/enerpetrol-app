@@ -165,6 +165,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [enviandoOpinion, setEnviandoOpinion] = useState(false)
   const [errorOpinion, setErrorOpinion] = useState('')
   const [opinionEnviada, setOpinionEnviada] = useState(false)
+  const [opinionCopiada, setOpinionCopiada] = useState(false)
   const [eliminandoCuenta,     setEliminandoCuenta]     = useState(false)
   const [confirmacionTexto,    setConfirmacionTexto]    = useState('')
   const [verTodasFacturas,     setVerTodasFacturas]     = useState(false)
@@ -382,6 +383,15 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       }
     } finally {
       setSubiendo(false)
+    }
+  }
+
+  async function copiarOpinionParaPlay() {
+    try {
+      await navigator.clipboard.writeText(opinionTexto)
+      setOpinionCopiada(true)
+    } catch {
+      setErrorOpinion('No pudimos copiar el comentario. Puedes seleccionarlo antes de enviarlo.')
     }
   }
 
@@ -752,7 +762,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
         <div className="fixed inset-0 flex items-center justify-center z-50 px-5" style={{ background: 'rgba(0,0,0,0.62)' }}>
           <div className="w-full max-w-sm rounded-2xl p-5" style={{ background: CARD, maxHeight: '88dvh', overflowY: 'auto' }}>
             <div className="flex items-center justify-between mb-2"><h3 className="text-base font-bold" style={{ color: NAVY }}>¿Cómo fue tu experiencia con Enerpetrol?</h3><button onClick={() => setMostrarOpinionApp(false)} aria-label="Cerrar"><X size={20} style={{ color: TEXT_MUTED }} /></button></div>
-            {opinionEnviada ? <div className="py-6 text-center"><CheckCircle2 size={36} style={{ color: GREEN, margin: '0 auto 12px' }} /><p className="font-bold" style={{ color: NAVY }}>¡Gracias por tu comentario!</p><p className="text-xs mt-2" style={{ color: TEXT_MUTED }}>Tu comentario quedó guardado como feedback privado de la beta. Para que llegue a Google Play, debes enviarlo desde la ficha de la app con tu cuenta inscrita como tester.</p><a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa" target="_blank" rel="noopener noreferrer" className="block w-full rounded-xl py-3 text-sm font-bold text-white mt-4" style={{ background: '#1A73E8' }}>Abrir Google Play para enviarlo</a><button onClick={() => { setMostrarOpinionApp(false); setOpinionEnviada(false); setFacturaRecienSubida(null) }} className="w-full text-xs mt-3" style={{ color: TEXT_MUTED }}>Cerrar</button></div> : <>
+            {opinionEnviada ? <div className="py-6 text-center"><CheckCircle2 size={36} style={{ color: GREEN, margin: '0 auto 12px' }} /><p className="font-bold" style={{ color: NAVY }}>¡Gracias por tu comentario!</p><p className="text-xs mt-2" style={{ color: TEXT_MUTED }}>Tu comentario quedó guardado como feedback privado de la beta. Para que llegue a Google Play, debes enviarlo desde la ficha de la app con tu cuenta inscrita como tester.</p><button onClick={copiarOpinionParaPlay} className="block w-full rounded-xl py-3 text-sm font-bold mt-4" style={{ background: '#E8F0FE', color: '#1A73E8' }}>{opinionCopiada ? 'Comentario copiado' : 'Copiar comentario para Google Play'}</button><a href="https://play.google.com/store/apps/details?id=app.vercel.enerpetrol_app.twa" target="_blank" rel="noopener noreferrer" className="block w-full rounded-xl py-3 text-sm font-bold text-white mt-2" style={{ background: '#1A73E8' }}>Abrir Google Play para enviarlo</a><button onClick={() => { setMostrarOpinionApp(false); setOpinionEnviada(false); setFacturaRecienSubida(null) }} className="w-full text-xs mt-3" style={{ color: TEXT_MUTED }}>Cerrar</button></div> : <>
               <p className="text-xs mb-3" style={{ color: TEXT_MUTED }}>Después de subir tu factura, cuéntanos cómo funciona Enerpetrol: qué te gustó, qué debemos mejorar o si encontraste algún error.</p>
               <div className="grid grid-cols-4 gap-2 mb-4">{[{v:'malo',e:'😞',l:'Mala'},{v:'regular',e:'😐',l:'Regular'},{v:'bueno',e:'😊',l:'Buena'},{v:'excelente',e:'🤩',l:'Excelente'}].map(x => <button key={x.v} onClick={() => setOpinionValoracion(x.v)} className="rounded-xl py-2 border" style={{ borderColor: opinionValoracion === x.v ? GREEN : BORDER, background: opinionValoracion === x.v ? GREEN + '14' : CARD }}><span className="block text-xl">{x.e}</span><span className="text-[10px]" style={{ color: NAVY }}>{x.l}</span></button>)}</div>
               <label className="block text-xs font-semibold mb-1" style={{ color: NAVY }}>Tipo de comentario</label>
