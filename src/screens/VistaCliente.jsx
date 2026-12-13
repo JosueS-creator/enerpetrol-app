@@ -403,9 +403,6 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       })
       if (error) throw error
       setOpinionEnviada(true)
-      setOpinionTexto('')
-      setOpinionValoracion('')
-      setTimeout(() => { setMostrarOpinionApp(false); setOpinionEnviada(false) }, 1800)
     } catch (error) {
       console.error('Error enviando opinión de la app:', error)
       setErrorOpinion('No pudimos enviar tu opinión. Inténtalo de nuevo.')
