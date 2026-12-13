@@ -33,24 +33,24 @@ export default function DecoracionNavidena() {
           100% { transform: translate3d(22px,110vh,0) rotate(250deg); opacity: 0; }
         }
         @keyframes epSantaFlight {
-          0% { transform:translate3d(-340px,34px,0) scale(.82) rotate(-5deg); }
-          22% { transform:translate3d(18vw,2px,0) scale(.9) rotate(-2deg); }
-          50% { transform:translate3d(48vw,-42px,0) scale(1) rotate(0deg); }
-          76% { transform:translate3d(73vw,-8px,0) scale(.94) rotate(2deg); }
-          100% { transform:translate3d(calc(100vw + 340px),34px,0) scale(.82) rotate(5deg); }
+          0% { transform:translate3d(-340px,0,0) scale(.86) rotate(-3deg); }
+          25% { transform:translate3d(25vw,-28px,0) scale(.92) rotate(-1deg); }
+          50% { transform:translate3d(50vw,-62px,0) scale(1) rotate(0deg); }
+          75% { transform:translate3d(75vw,-28px,0) scale(.92) rotate(1deg); }
+          100% { transform:translate3d(calc(100vw + 340px),0,0) scale(.86) rotate(3deg); }
         }
         .ep-xmas-sleigh {
-          position:absolute; top:112px; left:0; width:260px; height:auto;
+          position:absolute; top:88px; left:0; width:260px; height:auto;
           opacity:1; z-index:5;
-          filter:drop-shadow(0 0 5px rgba(255,239,190,1)) drop-shadow(0 0 13px rgba(255,205,92,.9)) drop-shadow(0 3px 7px rgba(0,0,0,.8));
-          animation:epSantaFlight 10s cubic-bezier(.42,0,.58,1) infinite;
+          filter:drop-shadow(0 0 6px rgba(255,239,190,1)) drop-shadow(0 0 15px rgba(255,205,92,.95)) drop-shadow(0 3px 7px rgba(0,0,0,.8));
+          animation:epSantaFlight 13s linear infinite;
           will-change:transform;
         }
         .ep-xmas-snow { position:absolute; top:-28px; color:rgba(255,255,255,.88); text-shadow:0 1px 8px rgba(255,255,255,.42); animation:epSnowFall linear infinite; user-select:none; will-change:transform,opacity; }
         .ep-xmas-lights { position:absolute; top:0; left:0; right:0; height:4px; opacity:.95; background:linear-gradient(90deg,#B52B3B 0 12%,#E8C46A 12% 24%,#167A54 24% 36%,#B52B3B 36% 48%,#E8C46A 48% 60%,#167A54 60% 72%,#B52B3B 72% 84%,#E8C46A 84% 92%,#167A54 92%); box-shadow:0 2px 9px rgba(232,196,106,.32); }
         @media (prefers-reduced-motion: reduce) { .ep-xmas-snow { animation:none; display:none; } .ep-xmas-sleigh { animation:none; transform:translate3d(24vw,-20px,0); } }
       `}</style>
-      <div aria-hidden="true" style={{ position:'absolute', inset:0, zIndex:0, overflow:'hidden', pointerEvents:'none' }}>
+      <div aria-hidden="true" style={{ position:'absolute', inset:0, overflow:'visible', pointerEvents:'none' }}>
         <div className="ep-xmas-lights" />
         <svg className="ep-xmas-sleigh" viewBox="0 0 360 112" role="presentation" focusable="false">
           <g fill="#F4D58A" stroke="#70451D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
