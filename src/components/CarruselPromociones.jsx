@@ -40,7 +40,7 @@ export default function CarruselPromociones({ darkMode = false }) {
     <section aria-label="Promociones" style={{ marginBottom: 18 }}>
       <style>{`
         @keyframes promoSlideInLeft {
-          from { opacity: .55; transform: translate3d(34px, 0, 0); }
+          from { opacity: .55; transform: translate3d(58px, 0, 0); }
           to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         @keyframes promoGlowSweep {
@@ -54,7 +54,7 @@ export default function CarruselPromociones({ darkMode = false }) {
           min-height: 154px;
           overflow: hidden;
           isolation: isolate;
-          animation: promoSlideInLeft .62s cubic-bezier(.22,.75,.25,1) both;
+          animation: promoSlideInLeft 1.05s cubic-bezier(.22,.75,.25,1) both;
         }
         .promo-slide-in::after {
           content: "";
@@ -68,7 +68,7 @@ export default function CarruselPromociones({ darkMode = false }) {
           background: linear-gradient(90deg, transparent, rgba(143,203,77,.18) 25%, rgba(173,255,224,.72) 50%, rgba(143,203,77,.2) 75%, transparent);
           filter: blur(9px);
           opacity: 0;
-          animation: promoGlowSweep .78s ease-out .05s both;
+          animation: promoGlowSweep 1.2s ease-out .05s both;
         }
         @media (prefers-reduced-motion: reduce) {
           .promo-slide-in, .promo-slide-in::after { animation: none !important; }
