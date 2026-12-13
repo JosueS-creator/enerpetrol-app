@@ -52,7 +52,6 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
       const { data, error } = await supabase.from('estaciones')
         .select('id, nombre, ciudad, direccion, lat, lng, descuento, modalidad_tarjeta')
         .eq('activa', true)
-        .eq('ciudad', perfil?.ciudad || ciudad || 'Tegucigalpa')
       if (!vigente) return
       const lista = (!error && data) ? data.filter((e) => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))) : []
       const ordenadas = lista
@@ -63,7 +62,7 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
     }
     cargarEstacionCercana()
     return () => { vigente = false }
-  }, [ubicacion, perfil?.ciudad, ciudad])
+  }, [ubicacion])
 
   useEffect(() => {
     const objetivo = Math.max(0, Math.floor(Number(perfil?.galones_acumulados) || 0))
