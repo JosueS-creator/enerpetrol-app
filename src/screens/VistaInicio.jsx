@@ -119,8 +119,8 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   ]
 
   return (
-    <div style={{ padding: '18px 18px 28px', minHeight: '100%', background: 'linear-gradient(138deg,#071A2B 0%,#0F2A4A 32%,#145B50 72%,#397B38 100%)', backgroundAttachment: 'fixed', position: 'relative', overflow: 'hidden' }}>
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: .22, background: 'linear-gradient(115deg,transparent 18%,rgba(255,255,255,.16) 34%,transparent 49%,rgba(143,203,77,.1) 72%,transparent 88%)' }} />
+    <div style={{ padding: '18px 18px 28px', minHeight: '100%', background: 'radial-gradient(ellipse at 82% 12%, rgba(143,203,77,.48) 0%, transparent 36%), radial-gradient(ellipse at 12% 38%, rgba(20,91,80,.9) 0%, transparent 42%), radial-gradient(ellipse at 88% 78%, rgba(91,174,47,.34) 0%, transparent 38%), radial-gradient(ellipse at 48% 0%, rgba(39,68,99,.95) 0%, transparent 52%), linear-gradient(145deg,#071A2B 0%,#0F2A4A 48%,#0A302D 100%)', backgroundAttachment: 'fixed', position: 'relative', overflow: 'hidden' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: .34, background: 'linear-gradient(115deg,transparent 12%,rgba(255,255,255,.12) 32%,transparent 48%,rgba(143,203,77,.12) 74%,transparent 90%)' }} />
       <DecoracionNavidena />
       <div style={{ position: 'relative', zIndex: 1 }}>
       <div style={{ marginBottom: 16 }}>
@@ -224,27 +224,25 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
         {botones.map(({ titulo, detalle, icono: Icono, tipo, accion, fondo, tinta }) => (
-          <button key={titulo} onClick={accion}
+          <button className="ep-home-glass-button" key={titulo} onClick={accion}
             style={{
               minHeight: 132, padding: '16px 13px', textAlign: 'left',
               display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between',
-              borderRadius: 18,
-              border: darkMode ? '1px solid rgba(190,220,242,.48)' : '1px solid rgba(255,255,255,.95)',
-              background: darkMode
-                ? 'linear-gradient(145deg,#45627A 0%,#243F58 42%,#142D45 100%)'
-                : 'linear-gradient(145deg,#FFFFFF 0%,#E5EDF4 42%,#C5D4E0 100%)',
-              backdropFilter: 'blur(12px)',
-              boxShadow: darkMode
-                ? '0 8px 0 rgba(3,15,27,.55), 0 13px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -2px 4px rgba(2,15,27,.38)'
-                : '0 8px 0 #91A7B8, 0 13px 22px rgba(9,35,57,.2), inset 0 1px 0 #FFFFFF, inset 0 -2px 5px rgba(67,94,116,.22)',
-              transform: 'perspective(700px) rotateX(1deg)',
+              borderRadius: 20,
+              border: '1px solid rgba(255,255,255,.30)',
+              background: 'linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.09) 52%,rgba(5,24,42,.22))',
+              backdropFilter: 'blur(18px) saturate(145%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(145%)',
+              boxShadow: '0 8px 22px rgba(2,18,32,.18), 0 2px 6px rgba(2,18,32,.12), inset 0 1px 0 rgba(255,255,255,.42), inset 0 -1px 0 rgba(255,255,255,.08)',
+              transform: 'translateY(0)',
+              color: '#FFFFFF',
             }}>
-            <span style={{ width: 54, height: 54, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'visible', background: `linear-gradient(145deg,${fondo},${tinta}22)`, border: '1px solid rgba(255,255,255,.85)', boxShadow: `0 5px 0 ${tinta}35, 0 9px 15px rgba(8,25,42,.16), inset 0 1px 0 rgba(255,255,255,.95)`, transform: 'perspective(100px) rotateX(7deg) rotateY(-7deg)' }}>
+            <span style={{ width: 54, height: 54, borderRadius: 17, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'visible', background: 'linear-gradient(145deg,rgba(255,255,255,.27),rgba(255,255,255,.08))', border: '1px solid rgba(255,255,255,.30)', boxShadow: '5px 5px 11px rgba(2,18,32,.20), -4px -4px 10px rgba(255,255,255,.10), inset 1px 1px 2px rgba(255,255,255,.28), inset -1px -1px 3px rgba(2,18,32,.12)' }}>
               {tipo === 'moneda' ? <MonedaAnimada size={48} /> : <span style={{ display: 'grid', placeItems: 'center', width: 38, height: 38, borderRadius: 12, color: tinta, background: 'linear-gradient(145deg,rgba(255,255,255,.95),rgba(220,232,241,.72))', boxShadow: `0 3px 0 ${tinta}45, 0 5px 9px rgba(8,25,42,.2), inset 0 1px 2px #fff` }}><Icono size={23} strokeWidth={2.5} style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.16))' }} /></span>}
             </span>
             <span style={{ display: 'block', marginTop: 12 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: darkMode ? '#F5FAFF' : '#102A43', lineHeight: 1.25, textShadow: darkMode ? '0 1px 2px rgba(0,0,0,.35)' : 'none' }}>{titulo}</span>
-              <span style={{ display: 'block', fontSize: 10, color: darkMode ? '#D5E3ED' : '#40596D', marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25, textShadow: '0 1px 4px rgba(0,12,24,.42)' }}>{titulo}</span>
+              <span style={{ display: 'block', fontSize: 10, color: 'rgba(244,250,255,.86)', marginTop: 4, lineHeight: 1.35 }}>{detalle}</span>
             </span>
           </button>
         ))}
