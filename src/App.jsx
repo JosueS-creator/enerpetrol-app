@@ -2,14 +2,14 @@ import React, { useState, useEffect, lazy, Suspense } from 'react'
 
 // Acceso defensivo: algunos navegadores/contextos privados bloquean Web Storage.
 const safeLocalStorage = {
-  getItem: (key) => { try { return window.safeLocalStorage.getItem(key) } catch { return null } },
-  setItem: (key, value) => { try { window.safeLocalStorage.setItem(key, value) } catch {} },
-  removeItem: (key) => { try { window.safeLocalStorage.removeItem(key) } catch {} },
+  getItem: (key) => { try { return window.localStorage.getItem(key) } catch { return null } },
+  setItem: (key, value) => { try { window.localStorage.setItem(key, value) } catch {} },
+  removeItem: (key) => { try { window.localStorage.removeItem(key) } catch {} },
 }
 const safeSessionStorage = {
-  getItem: (key) => { try { return window.safeSessionStorage.getItem(key) } catch { return null } },
-  setItem: (key, value) => { try { window.safeSessionStorage.setItem(key, value) } catch {} },
-  removeItem: (key) => { try { window.safeSessionStorage.removeItem(key) } catch {} },
+  getItem: (key) => { try { return window.sessionStorage.getItem(key) } catch { return null } },
+  setItem: (key, value) => { try { window.sessionStorage.setItem(key, value) } catch {} },
+  removeItem: (key) => { try { window.sessionStorage.removeItem(key) } catch {} },
 }
 import { Home, MapPin, User, LayoutDashboard, X, UserPlus, Coins, CreditCard } from 'lucide-react'
 import { supabase } from './supabaseClient'
