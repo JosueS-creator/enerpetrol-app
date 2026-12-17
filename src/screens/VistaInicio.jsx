@@ -121,6 +121,12 @@ export default function VistaInicio({ usuario, ciudad, darkMode, onNavigate, onS
   return (
     <div style={{ padding: '18px 18px 28px', minHeight: '100%', background: 'radial-gradient(ellipse at 82% 12%, rgba(143,203,77,.48) 0%, transparent 36%), radial-gradient(ellipse at 12% 38%, rgba(20,91,80,.9) 0%, transparent 42%), radial-gradient(ellipse at 88% 78%, rgba(91,174,47,.34) 0%, transparent 38%), radial-gradient(ellipse at 48% 0%, rgba(39,68,99,.95) 0%, transparent 52%), linear-gradient(145deg,#071A2B 0%,#0F2A4A 48%,#0A302D 100%)', backgroundAttachment: 'fixed', position: 'relative', overflow: 'hidden' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: .34, background: 'linear-gradient(115deg,transparent 12%,rgba(255,255,255,.12) 32%,transparent 48%,rgba(143,203,77,.12) 74%,transparent 90%)' }} />
+      <div className="ep-home-orbs" aria-hidden="true">
+        <span className="ep-orb ep-orb-navy" />
+        <span className="ep-orb ep-orb-green" />
+        <span className="ep-orb ep-orb-mint" />
+        <span className="ep-orb ep-orb-blue" />
+      </div>
       <DecoracionNavidena />
       <div style={{ position: 'relative', zIndex: 1 }}>
       <div style={{ marginBottom: 16 }}>
