@@ -1,4 +1,16 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react'
+
+// Acceso defensivo: algunos navegadores/contextos privados bloquean Web Storage.
+const safeLocalStorage = {
+  getItem: (key) => { try { return window.safeLocalStorage.getItem(key) } catch { return null } },
+  setItem: (key, value) => { try { window.safeLocalStorage.setItem(key, value) } catch {} },
+  removeItem: (key) => { try { window.safeLocalStorage.removeItem(key) } catch {} },
+}
+const safeSessionStorage = {
+  getItem: (key) => { try { return window.safeSessionStorage.getItem(key) } catch { return null } },
+  setItem: (key, value) => { try { window.safeSessionStorage.setItem(key, value) } catch {} },
+  removeItem: (key) => { try { window.safeSessionStorage.removeItem(key) } catch {} },
+}
 import { Home, MapPin, User, LayoutDashboard, X, UserPlus, Coins, CreditCard } from 'lucide-react'
 import { supabase } from './supabaseClient'
 import { LogoMark } from './components/Logo'
@@ -82,7 +94,7 @@ function PantallaCarga() {
 export default function App() {
   const [mostrarBienvenida, setMostrarBienvenida]           = useState(true)
   const [mostrarOnboarding, setMostrarOnboarding]           = useState(
-    () => localStorage.getItem('enp_onboarding') !== 'done'
+    () => safeLocalStorage.getItem('enp_onboarding') !== 'done'
   )
   const [sesion, setSesion]                                 = useState(null)
   const [rol, setRol]                                       = useState(null)
@@ -158,8 +170,8 @@ export default function App() {
         setCiudadUsuario(p.ciudad || 'Tegucigalpa')
         setPerfil(p)
         const hoy = new Date().toDateString()
-        if (localStorage.getItem('enerpetrol_ultima_bienvenida') !== hoy) {
-          localStorage.setItem('enerpetrol_ultima_bienvenida', hoy)
+        if (safeLocalStorage.getItem('enerpetrol_ultima_bienvenida') !== hoy) {
+          safeLocalStorage.setItem('enerpetrol_ultima_bienvenida', hoy)
           setMostrarBienvenidaPersonal(true)
           setTimeout(() => setMostrarBienvenidaPersonal(false), 2400)
         }
@@ -175,13 +187,13 @@ export default function App() {
         setPerfil({ nombre, numero_tarjeta: tarjeta })
       }
 
-      if (!sessionStorage.getItem('enerpetrol_banner_visto')) {
+      if (!safeSessionStorage.getItem('enerpetrol_banner_visto')) {
         const { data: b } = await supabase
           .from('banners').select('*').eq('activo', true)
           .order('creado_en', { ascending: false }).limit(1).single()
         if (b) {
           setBanner(b); setMostrarBanner(true); setSegundos(10)
-          sessionStorage.setItem('enerpetrol_banner_visto', 'true')
+          safeSessionStorage.setItem('enerpetrol_banner_visto', 'true')
         }
       }
     }
@@ -295,7 +307,7 @@ export default function App() {
     return (
       <Onboarding
         onComplete={() => {
-          localStorage.setItem('enp_onboarding', 'done')
+          safeLocalStorage.setItem('enp_onboarding', 'done')
           setMostrarOnboarding(false)
         }}
       />
