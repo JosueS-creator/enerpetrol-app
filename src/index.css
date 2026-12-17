@@ -103,3 +103,66 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ep-home-glass-button { transition: none; }
 }
+
+/* Ambient floating light orbs: decorative layer only, never intercepts input */
+.ep-home-orbs {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+.ep-orb {
+  position: absolute;
+  display: block;
+  width: clamp(112px, 34vw, 210px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(27px);
+  opacity: .34;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+  mix-blend-mode: screen;
+}
+.ep-orb-navy {
+  top: 8%;
+  left: -14%;
+  background: radial-gradient(circle at 45% 45%, rgba(64,137,194,.78), rgba(15,42,74,.06) 68%, transparent 74%);
+  animation: epOrbFloatA 17s ease-in-out infinite alternate;
+}
+.ep-orb-green {
+  top: 27%;
+  right: -16%;
+  background: radial-gradient(circle at 48% 48%, rgba(143,203,77,.82), rgba(91,174,47,.08) 66%, transparent 74%);
+  animation: epOrbFloatB 21s ease-in-out infinite alternate;
+}
+.ep-orb-mint {
+  top: 57%;
+  left: 12%;
+  width: clamp(100px, 29vw, 176px);
+  background: radial-gradient(circle at 48% 48%, rgba(48,174,145,.72), rgba(20,91,80,.06) 68%, transparent 75%);
+  animation: epOrbFloatC 19s ease-in-out infinite alternate;
+}
+.ep-orb-blue {
+  top: 78%;
+  right: 4%;
+  width: clamp(120px, 36vw, 220px);
+  background: radial-gradient(circle at 48% 48%, rgba(48,112,173,.72), rgba(15,42,74,.06) 68%, transparent 75%);
+  animation: epOrbFloatA 23s ease-in-out infinite alternate-reverse;
+}
+@keyframes epOrbFloatA {
+  from { transform: translate3d(-7px, -10px, 0) scale(.94); }
+  to   { transform: translate3d(24px, 20px, 0) scale(1.08); }
+}
+@keyframes epOrbFloatB {
+  from { transform: translate3d(10px, 14px, 0) scale(1.02); }
+  to   { transform: translate3d(-25px, -18px, 0) scale(.92); }
+}
+@keyframes epOrbFloatC {
+  from { transform: translate3d(-14px, 8px, 0) scale(.9); }
+  to   { transform: translate3d(18px, -22px, 0) scale(1.07); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-orb { animation: none !important; }
+}
