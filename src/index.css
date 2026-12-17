@@ -84,3 +84,22 @@ body {
 .neo-circle {
   box-shadow: 8px 8px 20px rgba(0,0,0,0.12), -4px -4px 12px rgba(255,255,255,0.9), inset 2px 2px 6px rgba(0,0,0,0.05);
 }
+
+/* Home: glassmorphism + neumorphism interaction test */
+.ep-home-glass-button {
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.ep-home-glass-button:active {
+  transform: translateY(2px) scale(.99) !important;
+  box-shadow: 0 3px 9px rgba(2,18,32,.16), inset 2px 2px 5px rgba(2,18,32,.16), inset -1px -1px 3px rgba(255,255,255,.16) !important;
+  border-color: rgba(255,255,255,.42) !important;
+}
+.ep-home-glass-button:focus-visible {
+  outline: 2px solid #8FCB4D;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-home-glass-button { transition: none; }
+}
