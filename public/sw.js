@@ -1,50 +1,83 @@
-const CACHE_NAME = 'enerpetrol-v85'
-
-const ASSETS_ESTATICOS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-]
+const CACHE_NAME = 'enerpetrol-v87-performance'
+// Mantener la caché de la versión publicada anterior únicamente para archivos
+// con hash que pueda necesitar una pestaña que siga abierta durante el cambio.
+const PREVIOUS_CACHE = 'enerpetrol-v85'
+const SHELL = ['/', '/manifest.json']
+const ESTATICOS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png'])
+const ASSET_HASH = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css|webp|png|jpg|jpeg|svg|woff2?|avif)$/i
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_ESTATICOS))
-  )
-  self.skipWaiting()
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      )
-    )
-  )
-  self.clients.claim()
+  event.waitUntil((async () => {
+    const keys = await caches.keys()
+    await Promise.all(keys
+      .filter(key => key.startsWith('enerpetrol-') && key !== CACHE_NAME && key !== PREVIOUS_CACHE)
+      .map(key => caches.delete(key)))
+    await self.clients.claim()
+  })())
 })
 
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url)
-  if (
-    url.hostname.includes('supabase.co') ||
-    event.request.method !== 'GET'
-  ) {
-    event.respondWith(fetch(event.request))
-    return
+async function guardar(cache, request, response) {
+  if (response.ok && response.type === 'basic') {
+    try { await cache.put(request, response.clone()) } catch { /* cuota o caché no disponible */ }
   }
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached
-      return fetch(event.request).then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const clone = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone))
-        }
-        return response
-      })
-    })
-  )
+  return response
+}
+
+async function navegacion(request, url) {
+  // Nunca guardar callbacks de autenticación o rutas con parámetros.
+  const shellPublico = !url.search && (url.pathname === '/' || url.pathname === '/index.html')
+  if (!shellPublico) return fetch(request)
+  try {
+    const response = await fetch(request, { cache: 'no-cache' })
+    if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
+      try { await guardar(await caches.open(CACHE_NAME), '/', response) } catch { /* caché no disponible */ }
+    }
+    return response
+  } catch (error) {
+    const offline = await caches.match('/', { cacheName: CACHE_NAME }).catch(() => undefined)
+    if (offline) return offline
+    throw error
+  }
+}
+
+async function assetEstatico(request, url) {
+  let cache
+  try {
+    cache = await caches.open(CACHE_NAME)
+    const cached = await cache.match(request)
+    if (cached) return cached
+    if (ASSET_HASH.test(url.pathname)) {
+      const anterior = await caches.match(request, { cacheName: PREVIOUS_CACHE })
+      if (anterior) return anterior
+    }
+  } catch { /* un error de almacenamiento no impide cargar desde la red */ }
+  const response = await fetch(request)
+  // No guardar respuestas HTML de un rewrite bajo el nombre de un archivo JS.
+  if (cache && !response.headers.get('content-type')?.includes('text/html')) {
+    await guardar(cache, request, response)
+  }
+  return response
+}
+
+self.addEventListener('fetch', event => {
+  const request = event.request
+  const url = new URL(request.url)
+  // No interceptar APIs, otros orígenes, peticiones con credenciales HTTP o escrituras.
+  if (request.method !== 'GET' || url.origin !== self.location.origin ||
+      request.headers.has('authorization') || request.headers.has('range')) return
+  if (request.mode === 'navigate') {
+    event.respondWith(navegacion(request, url))
+  } else if (!url.search && (ASSET_HASH.test(url.pathname) || ESTATICOS.has(url.pathname))) {
+    event.respondWith(assetEstatico(request, url))
+  }
 })
 
 // Manejar notificaciones push

@@ -6,6 +6,13 @@ export default function CarruselPromociones({ darkMode = false }) {
   const [items, setItems] = useState([])
   const [indice, setIndice] = useState(0)
   const [reproducir, setReproducir] = useState(false)
+  const [paginaVisible, setPaginaVisible] = useState(() => !document.hidden)
+
+  useEffect(() => {
+    const actualizar = () => setPaginaVisible(!document.hidden)
+    document.addEventListener('visibilitychange', actualizar)
+    return () => document.removeEventListener('visibilitychange', actualizar)
+  }, [])
 
   useEffect(() => {
     let activo = true
@@ -22,10 +29,10 @@ export default function CarruselPromociones({ darkMode = false }) {
   }, [])
 
   useEffect(() => {
-    if (items.length < 2 || reproducir) return
+    if (items.length < 2 || reproducir || !paginaVisible) return
     const timer = setInterval(() => setIndice((i) => (i + 1) % items.length), 6500)
     return () => clearInterval(timer)
-  }, [items.length, reproducir])
+  }, [items.length, reproducir, paginaVisible])
 
   useEffect(() => { setReproducir(false) }, [indice])
 
@@ -66,7 +73,6 @@ export default function CarruselPromociones({ darkMode = false }) {
           width: 28%;
           pointer-events: none;
           background: linear-gradient(90deg, transparent, rgba(143,203,77,.18) 25%, rgba(173,255,224,.72) 50%, rgba(143,203,77,.2) 75%, transparent);
-          filter: blur(9px);
           opacity: 0;
           animation: promoGlowSweep 1.2s ease-out .05s both;
         }
@@ -87,7 +93,7 @@ export default function CarruselPromociones({ darkMode = false }) {
             <video key={actual.id} src={actual.video_url} controls autoPlay playsInline style={{ display: 'block', width: '100%', maxHeight: 330, objectFit: 'contain' }} />
           ) : (
             <button onClick={() => actual.video_url ? setReproducir(true) : abrir()} style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', minHeight: 0, padding: 0, border: 0, textAlign: 'left', color: '#fff', background: 'transparent', position: 'relative', cursor: actual.video_url || actual.enlace_url ? 'pointer' : 'default' }}>
-              {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />}
+              {actual.imagen_url && <img src={actual.imagen_url} alt={actual.titulo} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />}
               <span style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', minHeight: 0, maxWidth: '78%', padding: '26px 22px' }}>
                 <span style={{ fontSize: 20, lineHeight: 1.18, fontWeight: 850, textShadow: '0 2px 8px rgba(0,0,0,.35)' }}>{actual.titulo}</span>
                 {actual.descripcion && <span style={{ fontSize: 12, lineHeight: 1.4, marginTop: 7, color: 'rgba(255,255,255,.86)' }}>{actual.descripcion}</span>}

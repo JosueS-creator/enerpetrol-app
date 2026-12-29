@@ -1,6 +1,6 @@
 import React from 'react'
 import { GREEN, GREEN_LIGHT, NAVY } from '../theme'
-import logoImg from '../assets/logo-enerpetrol.png'
+import logoImg from '../assets/logo-enerpetrol.webp'
 
 export default function PantallaBienvenida({ onContinuar }) {
   return (

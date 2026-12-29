@@ -20,8 +20,8 @@ import {
   SHADOW_GREEN
 } from './theme'
 
-import PantallaBienvenida from './screens/PantallaBienvenida'
-import Onboarding from './screens/Onboarding'
+const PantallaBienvenida = lazy(() => import('./screens/PantallaBienvenida'))
+const Onboarding = lazy(() => import('./screens/Onboarding'))
 const PantallaLogin    = lazy(() => import('./screens/PantallaLogin'))
 const VistaInicio      = lazy(() => import('./screens/VistaInicio'))
 const VistaTarjeta     = lazy(() => import('./screens/VistaTarjeta'))
@@ -97,15 +97,15 @@ export default function App() {
     () => safeLocalStorage.getItem('enp_onboarding') !== 'done'
   )
   const [sesion, setSesion]                                 = useState(null)
-  const [rol, setRol]                                       = useState(null)
-  const [ciudadUsuario, setCiudadUsuario]                   = useState('Tegucigalpa')
   const [cargandoSesion, setCargandoSesion]                 = useState(true)
   const [vista, setVista]                                   = useState('inicio')
   const [banner, setBanner]                                 = useState(null)
   const [mostrarBanner, setMostrarBanner]                   = useState(false)
   const [segundos, setSegundos]                             = useState(10)
   const [darkMode, setDarkMode]                             = useState(esModoOscuro())
-  const [perfil, setPerfil]                                 = useState(null)
+  const [perfilCargado, setPerfilCargado]                   = useState(null)
+  const [perfilError, setPerfilError]                       = useState(false)
+  const [perfilRevision, setPerfilRevision]                 = useState(0)
   const [mostrarInvitar, setMostrarInvitar]                 = useState(false)
   const [copiado, setCopiado]                               = useState(false)
   const [abrirCargaFactura, setAbrirCargaFactura]             = useState(false)
@@ -113,9 +113,13 @@ export default function App() {
   const [nuevaPassword, setNuevaPassword]                   = useState('')
   const [actualizando, setActualizando]                     = useState(false)
   const [passwordActualizado, setPasswordActualizado]       = useState(false)
-  const [mostrarBienvenidaPersonal, setMostrarBienvenidaPersonal] = useState(false)
   const [mostrarInstalar, setMostrarInstalar]               = useState(false)
   const [promptInstalacion, setPromptInstalacion]           = useState(null)
+
+  const usuarioId = sesion?.user?.id
+  const perfil = perfilCargado?.id === usuarioId ? perfilCargado : null
+  const rol = perfil?.rol || null
+  const ciudadUsuario = perfil?.ciudad || 'Tegucigalpa'
 
   // Tokens de tema
   const bg         = darkMode ? DARK_BG   : BG
@@ -130,13 +134,6 @@ export default function App() {
     return () => clearInterval(t)
   }, [])
 
-  // Password recovery
-  useEffect(() => {
-    supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setModoRecuperacion(true)
-    })
-  }, [])
-
   // PWA install prompt
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setPromptInstalacion(e); setMostrarInstalar(true) }
@@ -144,61 +141,136 @@ export default function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler)
   }, [])
 
-  // Sesión
+  // Una sola suscripción: la renovación del JWT no vuelve a pedir el perfil.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSesion(data.session)
+    let vigente = true
+    let eventoRecibido = false
+    const aplicarSesion = (s) => {
+      if (!vigente) return
+      setSesion(s)
       setCargandoSesion(false)
+      if (s?.user) {
+        setMostrarBienvenida(false)
+        setMostrarOnboarding(false)
+      }
+    }
+    const { data: listener } = supabase.auth.onAuthStateChange((evento, s) => {
+      eventoRecibido = true
+      if (!vigente) return
+      if (evento === 'PASSWORD_RECOVERY') setModoRecuperacion(true)
+      aplicarSesion(s)
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => setSesion(s))
-    return () => listener.subscription.unsubscribe()
+    supabase.auth.getSession()
+      .then(({ data }) => { if (!eventoRecibido) aplicarSesion(data.session) })
+      .catch(() => { if (!eventoRecibido) aplicarSesion(null) })
+    return () => {
+      vigente = false
+      listener.subscription.unsubscribe()
+    }
   }, [])
 
-  // Perfil y banner
+  // El perfil se comparte con Inicio. Solo se pide por usuario o al volver a Inicio;
+  // se mantiene en memoria durante la navegación y nunca se guarda en caché PWA.
   useEffect(() => {
+    let vigente = true
+    setPerfilError(false)
+    if (!usuarioId) {
+      setPerfilCargado(null)
+      return undefined
+    }
+    const columnas = 'id, rol, ciudad, nombre, numero_tarjeta, galones_acumulados'
+    const leerPerfil = () => supabase.from('perfiles').select(columnas).eq('id', usuarioId).maybeSingle()
+
     async function obtenerPerfil() {
-      if (!sesion?.user) { setRol(null); return }
-
-      const { data: p } = await supabase
-        .from('perfiles')
-        .select('rol, ciudad, nombre, numero_tarjeta')
-        .eq('id', sesion.user.id)
-        .single()
-
-      if (p) {
-        setRol(p.rol || 'cliente')
-        setCiudadUsuario(p.ciudad || 'Tegucigalpa')
-        setPerfil(p)
-        const hoy = new Date().toDateString()
-        if (safeLocalStorage.getItem('enerpetrol_ultima_bienvenida') !== hoy) {
-          safeLocalStorage.setItem('enerpetrol_ultima_bienvenida', hoy)
-          setMostrarBienvenidaPersonal(true)
-          setTimeout(() => setMostrarBienvenidaPersonal(false), 2400)
+      try {
+        let { data: p, error } = await leerPerfil()
+        if (!vigente) return
+        // Nunca crear un perfil por un fallo de red, permiso o servidor.
+        if (error) throw error
+        if (!p) {
+          const recienRegistrado = Date.now() - Date.parse(sesion.user.created_at || '') < 30000
+          if (recienRegistrado) {
+            await new Promise(resolve => setTimeout(resolve, 800))
+            if (!vigente) return
+            const relectura = await leerPerfil()
+            if (!vigente) return
+            if (relectura.error) throw relectura.error
+            p = relectura.data
+          }
         }
-      } else {
-        const nombre = sesion.user.email?.split('@')[0] || 'Cliente'
-        const tarjeta = 'ENP-' + Math.floor(1000 + Math.random() * 9000) + '-' + Math.floor(1000 + Math.random() * 9000)
-        await supabase.from('perfiles').insert({
-          id: sesion.user.id, nombre, numero_tarjeta: tarjeta,
-          rol: 'cliente', ciudad: 'Tegucigalpa', galones_acumulados: 0,
-        })
-        setRol('cliente')
-        setCiudadUsuario('Tegucigalpa')
-        setPerfil({ nombre, numero_tarjeta: tarjeta })
-      }
-
-      if (!safeSessionStorage.getItem('enerpetrol_banner_visto')) {
-        const { data: b } = await supabase
-          .from('banners').select('*').eq('activo', true)
-          .order('creado_en', { ascending: false }).limit(1).single()
-        if (b) {
-          setBanner(b); setMostrarBanner(true); setSegundos(10)
-          safeSessionStorage.setItem('enerpetrol_banner_visto', 'true')
+        if (!p) {
+          const nombre = sesion.user.email?.split('@')[0] || 'Cliente'
+          const tarjeta = 'ENP-' + Math.floor(1000 + Math.random() * 9000) + '-' + Math.floor(1000 + Math.random() * 9000)
+          const resultado = await supabase.from('perfiles').insert({
+            id: usuarioId, nombre, numero_tarjeta: tarjeta,
+            rol: 'cliente', ciudad: 'Tegucigalpa', galones_acumulados: 0,
+          }).select(columnas).maybeSingle()
+          if (!vigente) return
+          // Si otro flujo (registro) ya creó el perfil, leer el registro real.
+          if (resultado.error?.code === '23505') {
+            const relectura = await leerPerfil()
+            p = relectura.data
+            error = relectura.error
+          } else {
+            p = resultado.data
+            error = resultado.error
+          }
+          if (error || !p) throw error || new Error('Perfil no disponible')
+        }
+        if (vigente) setPerfilCargado(p)
+      } catch (error) {
+        if (vigente) {
+          setPerfilError(true)
+          console.warn('[Enerpetrol] No se pudo cargar el perfil', error?.code || '')
         }
       }
     }
     obtenerPerfil()
-  }, [sesion])
+    return () => { vigente = false }
+  }, [usuarioId, perfilRevision])
+
+  // Los avisos se consultan independientemente del perfil y no retrasan Inicio.
+  useEffect(() => {
+    let vigente = true
+    setBanner(null)
+    setMostrarBanner(false)
+    setMostrarInvitar(false)
+    if (!usuarioId) return undefined
+    const clave = 'enerpetrol_banner_visto_' + usuarioId
+    if (!safeSessionStorage.getItem(clave)) {
+      supabase.from('banners').select('*').eq('activo', true)
+        .order('creado_en', { ascending: false }).limit(1).maybeSingle()
+        .then(({ data: b }) => {
+          if (vigente && b) {
+            setBanner({ ...b, usuarioId })
+            setMostrarBanner(true)
+            setSegundos(10)
+            safeSessionStorage.setItem(clave, 'true')
+          }
+        })
+        .catch(() => {})
+    }
+    return () => { vigente = false }
+  }, [usuarioId])
+
+  function navegar(destino) {
+    if (destino === 'inicio' && vista !== 'inicio') setPerfilRevision(n => n + 1)
+    setVista(destino)
+  }
+
+  useEffect(() => {
+    if (!usuarioId || vista !== 'inicio') return undefined
+    let ocultoDesde = document.hidden ? Date.now() : null
+    const actualizar = () => {
+      if (document.hidden) ocultoDesde = Date.now()
+      else if (ocultoDesde !== null) {
+        if (Date.now() - ocultoDesde >= 30000) setPerfilRevision(n => n + 1)
+        ocultoDesde = null
+      }
+    }
+    document.addEventListener('visibilitychange', actualizar)
+    return () => document.removeEventListener('visibilitychange', actualizar)
+  }, [usuarioId, vista])
 
   // Countdown banner
   useEffect(() => {
@@ -295,51 +367,34 @@ export default function App() {
     )
   }
 
-  if (mostrarBienvenida) {
+  if (cargandoSesion) return <PantallaCarga />
+
+  if (mostrarBienvenida && !sesion) {
     return (
-      <Suspense fallback={<div style={{ minHeight: '100dvh', background: NAVY }} />}>
+      <Suspense fallback={<PantallaCarga />}>
         <PantallaBienvenida onContinuar={() => setMostrarBienvenida(false)} />
       </Suspense>
     )
   }
 
-  if (mostrarOnboarding) {
+  if (mostrarOnboarding && !sesion) {
     return (
+      <Suspense fallback={<PantallaCarga />}>
       <Onboarding
         onComplete={() => {
           safeLocalStorage.setItem('enp_onboarding', 'done')
           setMostrarOnboarding(false)
         }}
       />
-    )
-  }
-
-  if (cargandoSesion) return <PantallaCarga />
-
-  if (!sesion) {
-    return (
-      <Suspense fallback={<div style={{ minHeight: '100dvh', background: NAVY }} />}>
-        <PantallaLogin onAutenticado={() => {}} />
       </Suspense>
     )
   }
 
-  if (mostrarBienvenidaPersonal && perfil) {
+  if (!sesion) {
     return (
-      <div style={{
-        minHeight: '100dvh', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', padding: '0 32px',
-        background: 'linear-gradient(155deg, #0A1620 0%, #0F2A4A 50%, #1A3D6B 100%)',
-        animation: 'epFadeIn 0.4s ease both',
-      }}>
-        <LogoMark size={60} />
-        <div style={{ marginTop: 24, textAlign: 'center', animation: 'epFadeIn 0.6s 0.1s ease both', opacity: 0 }}>
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', marginBottom: 6 }}>Bienvenido de vuelta</p>
-          <p style={{ fontSize: 24, fontWeight: 700, color: '#fff', marginBottom: 6 }}>{perfil.nombre}</p>
-          <p style={{ fontSize: 13, fontFamily: 'monospace', color: GREEN_LIGHT }}>{perfil.numero_tarjeta}</p>
-        </div>
-        <style>{`@keyframes epFadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}`}</style>
-      </div>
+      <Suspense fallback={<PantallaCarga />}>
+        <PantallaLogin onAutenticado={() => {}} />
+      </Suspense>
     )
   }
 
@@ -353,7 +408,7 @@ export default function App() {
   ]
 
   return (
-    <div style={{ minHeight: '100dvh', width: '100%', display: 'flex', flexDirection: 'column', background: bg }}>
+    <div key={usuarioId} style={{ minHeight: '100dvh', width: '100%', display: 'flex', flexDirection: 'column', background: bg }}>
       <div style={{ width: '100%', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: bg }}>
 
         {/* ── Header ── */}
@@ -417,7 +472,7 @@ export default function App() {
         )}
 
         {/* ── Modal Banner ── */}
-        {mostrarBanner && banner && (
+        {mostrarBanner && banner?.usuarioId === usuarioId && (
           <div style={{
             position: 'fixed', inset: 0, zIndex: 50,
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 20px',
@@ -552,11 +607,11 @@ export default function App() {
         {/* ── Contenido ── */}
         <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 80 }}>
           <Suspense fallback={<Spinner />}>
-            {vista === 'inicio'      && <VistaInicio usuario={sesion.user} ciudad={ciudadUsuario} darkMode={darkMode} onNavigate={setVista} onSubirFactura={() => { setAbrirCargaFactura(true); setVista('cliente') }} />}
+            {vista === 'inicio'      && <VistaInicio key={usuarioId} usuario={sesion.user} perfil={perfil} perfilError={perfilError} onRetryProfile={() => setPerfilRevision(n => n + 1)} darkMode={darkMode} onNavigate={navegar} onSubirFactura={() => { setAbrirCargaFactura(true); navegar('cliente') }} />}
             {vista === 'mapa'        && <VistaMapa ciudad={ciudadUsuario} darkMode={darkMode} />}
             {vista === 'tarjeta'     && <VistaTarjeta usuario={sesion.user} darkMode={darkMode} />}
             {vista === 'enermonedas' && <VistaEnermonedas usuario={sesion.user} />}
-            {vista === 'cliente'     && <VistaCliente usuario={sesion.user} darkMode={darkMode} irATab={setVista} abrirCarga={abrirCargaFactura} onCargaAbierta={() => setAbrirCargaFactura(false)} />}
+            {vista === 'cliente'     && <VistaCliente usuario={sesion.user} darkMode={darkMode} irATab={navegar} abrirCarga={abrirCargaFactura} onCargaAbierta={() => setAbrirCargaFactura(false)} />}
             {vista === 'admin'       && rol === 'admin' && <VistaAdmin darkMode={darkMode} />}
           </Suspense>
         </div>
@@ -592,7 +647,7 @@ export default function App() {
             return (
               <button
                 key={id}
-                onClick={() => setVista(id)}
+                onClick={() => navegar(id)}
                 style={{
                   flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
                   gap: 3, padding: '10px 4px 10px', border: 'none', background: 'none', cursor: 'pointer',
