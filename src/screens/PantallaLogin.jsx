@@ -3,7 +3,7 @@ import { Fingerprint, Eye, EyeOff, Mail, KeyRound, Building2, Gift, ChevronRight
 import { supabase } from '../supabaseClient'
 import { NAVY, GREEN, GREEN_LIGHT, CIUDADES } from '../theme'
 import { dispositivoTieneBiometria, registrarBiometria, verificarBiometria } from '../biometria'
-import logoImg from '../assets/logo-enerpetrol.png'
+import logoImg from '../assets/logo-enerpetrol.webp'
 
 const CLAVE_CREDENCIAL = 'enerpetrol_credencial_biometrica'
 const CLAVE_EMAIL = 'enerpetrol_email_biometrico'
@@ -23,7 +23,7 @@ const TEXTO_TENUE = '#93A1AD'
 const claseInput =
   'w-full h-[50px] rounded-2xl bg-white/[0.07] border border-white/15 text-[15px] text-[#F2F4F5] placeholder:text-[#7C8A93] outline-none transition focus:border-[#84CC16] focus:ring-[3px] focus:ring-[#84CC16]/20'
 const claseTarjeta =
-  'w-full rounded-3xl p-[22px] border border-white/15 backdrop-blur-md shadow-[0_24px_50px_-20px_rgba(0,0,0,0.6)] bg-[linear-gradient(160deg,rgba(11,19,43,0.62),rgba(11,19,43,0.48))]'
+  'w-full rounded-3xl p-[22px] border border-white/15 shadow-[0_24px_50px_-20px_rgba(0,0,0,0.6)] bg-[linear-gradient(160deg,rgba(11,19,43,0.79),rgba(11,19,43,0.68))]'
 const claseCtaPrimaria =
   'w-full h-[52px] rounded-2xl text-[16px] font-extrabold transition active:translate-y-px disabled:opacity-50 shadow-[0_10px_22px_-10px_rgba(132,204,22,0.8)] hover:shadow-[0_12px_26px_-10px_rgba(132,204,22,0.9)]'
 const estiloCtaPrimaria = {
@@ -39,8 +39,8 @@ const CSS_ANIMACIONES = `
 @keyframes enpVeta { to { transform: translate3d(-6%, 4%, 0); } }
 .enp-arco-sup { transform-origin: 195px 150px; animation: enpGiro 120s linear infinite; }
 .enp-arco-inf { transform-origin: 195px 630px; animation: enpGiroInv 150s linear infinite; }
-.enp-trazo { stroke-dasharray: 120 620; animation: enpTrazo 14s linear infinite; }
-.enp-trazo-lento { stroke-dasharray: 200 900; animation: enpTrazo 26s linear infinite reverse; }
+.enp-trazo { stroke-dasharray: 120 620; }
+.enp-trazo-lento { stroke-dasharray: 200 900; }
 .enp-latido { animation: enpLatido 9s ease-in-out infinite; }
 .enp-veta { animation: enpVeta 40s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) {
@@ -60,6 +60,7 @@ function Encabezado() {
         <img
           src={logoImg}
           alt="Enerpetrol"
+          width={104} height={104} decoding="async"
           className="relative w-[104px] h-[104px] object-contain rounded-[26px] border border-white/[0.14] shadow-[0_16px_34px_-14px_rgba(0,0,0,0.7)]"
         />
       </div>
@@ -100,11 +101,17 @@ export default function PantallaLogin({ onAutenticado }) {
       setTieneBiometria(resultado)
     })
     setHayCredencialGuardada(!!localStorage.getItem(CLAVE_CREDENCIAL))
-    // Cargar empresas activas
-    supabase.from('empresas').select('id, nombre').eq('activa', true).then(({ data }) => {
-      setEmpresas(data || [])
-    })
   }, [])
+
+  // Las empresas solo son necesarias al registrar una cuenta.
+  useEffect(() => {
+    if (modo !== 'registro') return undefined
+    let vigente = true
+    supabase.from('empresas').select('id, nombre').eq('activa', true).then(({ data }) => {
+      if (vigente) setEmpresas(data || [])
+    })
+    return () => { vigente = false }
+  }, [modo])
 
   async function entrarConHuella() {
     setError('')

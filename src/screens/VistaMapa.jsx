@@ -1,5 +1,7 @@
 // v6
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { Navigation, LocateFixed, Search, X, ChevronUp, ChevronDown } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { NAVY, GREEN, BORDER, CARD, TEXT_MUTED, CIUDADES, DARK_CARD, DARK_BORDER, DARK_TEXT_MUTED } from '../theme'
@@ -85,7 +87,6 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
 
   const aplicarEstacionesAlMapa = useCallback((estaciones) => {
     const mapa = mapaInstancia.current
-    const L = window.L
     if (!mapa || !L || !estaciones) return
 
     marcadores.current.forEach((m) => mapa.removeLayer(m))
@@ -114,69 +115,54 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     mapa.invalidateSize()
   }, [])
 
-  function inicializarMapa() {
-    if (!mapRef.current || mapaInstancia.current) return
-    if (mapRef.current.offsetHeight === 0) { setTimeout(inicializarMapa, 200); return }
-
-    const L = window.L
-    const coordsCiudad = COORDS_CIUDADES[ciudadPerfil] || [14.0818, -87.2068]
-    const loc = ubicacionRef.current
-    const mapa = L.map(mapRef.current, { center: loc ? [loc.lat, loc.lng] : coordsCiudad, zoom: loc ? 14 : 13, zoomControl: false })
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap', maxZoom: 19,
-    }).addTo(mapa)
-
-    mapaInstancia.current = mapa
-
-    setTimeout(() => {
-      mapa.invalidateSize()
+  // Leaflet via el paquete instalado: se descarga junto al módulo lazy de Mapa,
+  // sin esperar servicios CDN adicionales ni un temporizador fijo de 600 ms.
+  useEffect(() => {
+    const elemento = mapRef.current
+    if (!elemento) return undefined
+    let cancelado = false
+    let observer
+    const inicializar = () => {
+      if (cancelado || !elemento.offsetHeight) return
+      if (mapaInstancia.current) {
+        mapaInstancia.current.invalidateSize({ pan: false })
+        return
+      }
+      const coordsCiudad = COORDS_CIUDADES[ciudadPerfil] || [14.0818, -87.2068]
+      const loc = ubicacionRef.current
+      const mapa = L.map(elemento, { center: loc ? [loc.lat, loc.lng] : coordsCiudad, zoom: loc ? 14 : 13, zoomControl: false })
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap', maxZoom: 19,
+      }).addTo(mapa)
+      mapaInstancia.current = mapa
       mapaListoRef.current = true
       if (ubicacionRef.current) actualizarMarcadorUbicacion(ubicacionRef.current)
-      if (estacionesRef.current.length > 0) {
-        aplicarEstacionesAlMapa(estacionesRef.current)
-      }
-    }, 600)
-  }
-
-  useEffect(() => {
-    let cancelado = false
-    let script = null
-    const alCargarLeaflet = () => { if (!cancelado && window.L) inicializarMapa() }
-
-    if (!document.getElementById('leaflet-css')) {
-      const link = document.createElement('link')
-      link.id = 'leaflet-css'; link.rel = 'stylesheet'
-      link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'
-      document.head.appendChild(link)
+      aplicarEstacionesAlMapa(estacionesRef.current)
     }
-
-    if (window.L) {
-      inicializarMapa()
-    } else {
-      script = document.getElementById('leaflet-js')
-      if (!script) {
-        script = document.createElement('script')
-        script.id = 'leaflet-js'
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
-        document.head.appendChild(script)
-      }
-      script.addEventListener('load', alCargarLeaflet)
-      if (window.L) alCargarLeaflet()
+    const raf = requestAnimationFrame(inicializar)
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(inicializar)
+      observer.observe(elemento)
     }
-
     return () => {
       cancelado = true
-      if (script) script.removeEventListener('load', alCargarLeaflet)
-      if (mapaInstancia.current) {
-        mapaInstancia.current.remove()
-        mapaInstancia.current = null
-        mapaListoRef.current = false
-      }
+      cancelAnimationFrame(raf)
+      observer?.disconnect()
+      mapaInstancia.current?.remove()
+      mapaInstancia.current = null
+      marcadores.current = []
+      marcadorUbic.current = null
+      mapaListoRef.current = false
     }
   }, [])
 
+  // Si el perfil llega al abrir el mapa, aplicar su ciudad real.
   useEffect(() => {
+    setCiudadVista(ciudadPerfil)
+  }, [ciudadPerfil])
+
+  useEffect(() => {
+    let vigente = true
     async function cargar() {
       setCargandoEstaciones(true)
       setSeleccion(null)
@@ -191,6 +177,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
       const { data, error } = await supabase
         .from('estaciones').select('*').eq('activa', true).eq('ciudad', ciudadVista)
 
+      if (!vigente) return
       const lista = (!error && data) ? data.filter((e) => {
         const lat = Number(e.lat), lng = Number(e.lng)
         return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
@@ -199,16 +186,16 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
       setEstacionesBD(lista)
       setCargandoEstaciones(false)
 
-      if (mapaListoRef.current && lista.length > 0) {
+      if (mapaListoRef.current) {
         aplicarEstacionesAlMapa(lista)
       }
     }
     cargar()
+    return () => { vigente = false }
   }, [ciudadVista, aplicarEstacionesAlMapa])
 
   function actualizarMarcadorUbicacion(loc) {
     const mapa = mapaInstancia.current
-    const L = window.L
     if (!mapa || !L || !loc) return
     if (marcadorUbic.current) mapa.removeLayer(marcadorUbic.current)
     marcadorUbic.current = L.marker([loc.lat, loc.lng], {
@@ -230,7 +217,7 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
     }
   }, [ubicacion])
 
-  function pedirUbicacion(moverMapa = false) {
+  function pedirUbicacion(moverMapa = false, altaPrecision = true) {
     if (!navigator.geolocation) { setEstado('error'); return }
     setEstado('buscando')
     navigator.geolocation.getCurrentPosition(
@@ -245,11 +232,11 @@ export default function VistaMapa({ ciudad: ciudadPerfil, darkMode }) {
         }
       },
       () => setEstado('error'),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      { enableHighAccuracy: altaPrecision, timeout: altaPrecision ? 10000 : 5000, maximumAge: altaPrecision ? 30000 : 120000 }
     )
   }
 
-  useEffect(() => { pedirUbicacion(true) }, [])
+  useEffect(() => { pedirUbicacion(true, false) }, [])
 
   function distanciaKm(lat1, lng1, lat2, lng2) {
     const R = 6371

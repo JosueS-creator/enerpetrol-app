@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Upload, CheckCircle2, Clock, XCircle, Camera, Download, X, Copy, Check, Bell, Sparkles, AlertCircle, Trash2, MapPin, Zap, ExternalLink } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import { supabase } from '../supabaseClient'
 import TarjetaDigital from '../components/TarjetaDigital'
 import { NAVY, GREEN, GREEN_LIGHT, BORDER, CARD, TEXT_MUTED } from '../theme'
@@ -138,6 +137,8 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [estaciones,           setEstaciones]           = useState([])
   const [notificaciones,       setNotificaciones]       = useState([])
   const [cargando,             setCargando]             = useState(true)
+  const [errorCarga,            setErrorCarga]            = useState(false)
+  const cargaId = useRef(0)
   const [galones,              setGalones]              = useState('')
   const [archivo,              setArchivo]              = useState(null)
   const [archivoPreview,       setArchivoPreview]       = useState(null)
@@ -171,25 +172,57 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
   const [verTodasFacturas,     setVerTodasFacturas]     = useState(false)
 
   async function cargarDatos() {
-    const { data: p } = await supabase.from('perfiles').select('*').eq('id', usuario.id).single()
-    setPerfil(p)
-    const { data: f } = await supabase.from('facturas').select('*').eq('cliente_id', usuario.id).order('creado_en', { ascending: false })
-    setFacturas(await firmarFacturas(f || []))
-    const { data: e } = await supabase.from('estaciones').select('id, nombre, ciudad, acumula_puntos').eq('activa', true).eq('ciudad', p?.ciudad || 'Tegucigalpa').order('nombre')
-    setEstaciones(e || [])
-    const { data: n } = await supabase.from('notificaciones').select('*').eq('usuario_id', usuario.id).order('creado_en', { ascending: false })
-    setNotificaciones(n || [])
+    const idCarga = ++cargaId.current
+    const vigente = () => idCarga === cargaId.current
+    setErrorCarga(false)
     try {
-      if ('serviceWorker' in navigator && 'PushManager' in window) {
-        const reg = await navigator.serviceWorker.ready
-        const suscripcion = await reg.pushManager.getSubscription()
-        setNotifActivadas(clavePushActual(suscripcion))
+      const perfilEstaciones = (async () => {
+        const { data: p, error } = await supabase.from('perfiles').select('*').eq('id', usuario.id).single()
+        if (error || !p) throw error || new Error('Perfil no disponible')
+        const { data: e, error: errorEstaciones } = await supabase.from('estaciones').select('id, nombre, ciudad, acumula_puntos').eq('activa', true).eq('ciudad', p.ciudad || 'Tegucigalpa').order('nombre')
+        if (errorEstaciones) throw errorEstaciones
+        return { p, e }
+      })()
+      const [{ p, e }, { data: f, error: errorFacturas }, { data: n }] = await Promise.all([
+        perfilEstaciones,
+        supabase.from('facturas').select('*').eq('cliente_id', usuario.id).order('creado_en', { ascending: false }),
+        supabase.from('notificaciones').select('*').eq('usuario_id', usuario.id).order('creado_en', { ascending: false }),
+      ])
+      if (!vigente()) return
+      if (errorFacturas) throw errorFacturas
+      setPerfil(p)
+      setEstaciones(e || [])
+      setFacturas((f || []).map(factura => ({ ...factura, imagen_url: null })))
+      setNotificaciones(n || [])
+      setCargando(false)
+      // Mantener URLs privadas firmadas, sin bloquear la visualización de la cuenta.
+      firmarFacturas(f || []).then(firmadas => {
+        if (vigente()) setFacturas(firmadas)
+      }).catch(() => {})
+    } catch {
+      if (vigente()) {
+        setCargando(false)
+        setErrorCarga(true)
       }
-    } catch {}
-    setCargando(false)
+    }
   }
 
-  useEffect(() => { cargarDatos() }, [usuario.id])
+  useEffect(() => {
+    cargarDatos()
+    return () => { cargaId.current += 1 }
+  }, [usuario.id])
+
+  // Una PWA sin service worker listo no debe impedir el acceso a Mi cuenta o facturas.
+  useEffect(() => {
+    let vigente = true
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      navigator.serviceWorker.ready
+        .then(reg => reg.pushManager.getSubscription())
+        .then(suscripcion => { if (vigente) setNotifActivadas(clavePushActual(suscripcion)) })
+        .catch(() => {})
+    }
+    return () => { vigente = false }
+  }, [usuario.id])
 
   function abrirSheet() {
     setMostrarSheet(true); setSheetEstado('opciones')
@@ -417,6 +450,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
 
   async function descargarReporte(tipo) {
     setGenerandoReporte(true)
+    try {
     const ahora = new Date()
     let inicio, fin, etiqueta
     if (tipo === 'semanal') {
@@ -431,10 +465,10 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     }
     const { data: lista } = await supabase.from('facturas').select('*')
       .eq('cliente_id', usuario.id).gte('creado_en', inicio.toISOString()).lt('creado_en', fin.toISOString()).order('creado_en', { ascending: true })
-    setGenerandoReporte(false)
     const periodo = lista || []
     const aprobadas = periodo.filter((f) => f.estado === 'aprobada')
     const total = aprobadas.reduce((acc, f) => acc + (Number(f.galones) || 0), 0)
+    const XLSX = await import('xlsx')
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ['Mi reporte - Enerpetrol'], ['Periodo', etiqueta.replace(/_/g,' ')], [],
@@ -446,6 +480,11 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
       ...periodo.map((f) => [new Date(f.creado_en).toLocaleDateString('es-HN'), f.galones ? Number(f.galones) : 'No indicado', f.estado]),
     ]), 'Facturas')
     XLSX.writeFile(wb, `Enerpetrol_MiConsumo_${etiqueta}.xlsx`)
+    } catch {
+      alert('No se pudo generar el reporte. Inténtalo nuevamente.')
+    } finally {
+      setGenerandoReporte(false)
+    }
   }
 
   async function eliminarCuenta() {
@@ -464,6 +503,7 @@ export default function VistaCliente({ usuario, irATab, abrirCarga = false, onCa
     setEliminandoCuenta(false)
   }
 
+  if (errorCarga && !perfil) return <div className="px-5 pt-6 text-sm">No pudimos cargar tu cuenta. <button onClick={() => { setCargando(true); cargarDatos() }} className="font-bold underline">Reintentar</button></div>
   if (cargando || !perfil) return <div className="px-5 pt-6 text-sm" style={{ color: TEXT_MUTED }}>Cargando tu cuenta...</div>
 
   const notifNoLeidas = notificaciones.filter((n) => !n.leida)

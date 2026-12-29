@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import { CheckCircle2, Clock, XCircle, Camera, PartyPopper, Download, FileSpreadsheet, Pencil, Save, X, Users, Gift, Star } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import { supabase } from '../supabaseClient'
 import { NAVY, GREEN, GREEN_LIGHT, BORDER, CARD, TEXT_MUTED, META_GALONES_MENSUAL, GANANCIA_POR_GALON, UMBRAL_PUNTOS_CANJE, VALOR_POR_PUNTO, CIUDADES } from '../theme'
 
@@ -141,6 +140,7 @@ export default function VistaAdmin() {
 
   async function descargarCalificaciones() {
     setGenerandoCalif(true)
+    try {
     const lista = estacionFiltro === 'todas'
       ? calificaciones
       : calificaciones.filter((c) => c.estacion_id === parseInt(estacionFiltro))
@@ -160,6 +160,7 @@ export default function VistaAdmin() {
       ])
     ]
 
+    const XLSX = await import('xlsx')
     const wb = XLSX.utils.book_new()
     const hoja = XLSX.utils.aoa_to_sheet(datos)
     hoja['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 24 }, { wch: 16 }, { wch: 12 }, { wch: 40 }]
@@ -168,7 +169,11 @@ export default function VistaAdmin() {
       ? 'Enerpetrol_Calificaciones_Todas.xlsx'
       : `Enerpetrol_Calificaciones_${estacionesConCalif.find((e) => e.id === parseInt(estacionFiltro))?.nombre?.replace(/\s+/g, '_') || 'estacion'}.xlsx`
     XLSX.writeFile(wb, nombre)
-    setGenerandoCalif(false)
+    } catch {
+      alert('No se pudo generar el archivo. Inténtalo nuevamente.')
+    } finally {
+      setGenerandoCalif(false)
+    }
   }
 
   async function verificarYPremiarReferido(clienteId, esLaPrimeraFactura) {
@@ -263,13 +268,13 @@ export default function VistaAdmin() {
 
   async function descargarReporteMensual() {
     setGenerandoReporte(true)
+    try {
     const inicioMes = new Date(anioReporte, mesReporte, 1).toISOString()
     const finMes = new Date(anioReporte, mesReporte + 1, 1).toISOString()
     const { data: facturasMes, error } = await supabase.from('facturas')
       .select('*, perfiles!inner(nombre, numero_tarjeta, ciudad)')
       .eq('perfiles.ciudad', ciudadSeleccionada)
       .gte('creado_en', inicioMes).lt('creado_en', finMes).order('creado_en', { ascending: true })
-    setGenerandoReporte(false)
     if (error) { alert('No se pudo generar el reporte: ' + error.message); return }
     const lista = facturasMes || []
     const aprobadas = lista.filter((f) => f.estado === 'aprobada')
@@ -295,10 +300,16 @@ export default function VistaAdmin() {
         f.estado === 'aprobada' ? Number(f.galones) * VALOR_POR_PUNTO : 0,
       ]),
     ]
+    const XLSX = await import('xlsx')
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumen), 'Resumen')
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detalle), 'Detalle de facturas')
     XLSX.writeFile(wb, `Enerpetrol_${ciudadSeleccionada.replace(/\s+/g, '_')}_${MESES[mesReporte]}_${anioReporte}.xlsx`)
+    } catch {
+      alert('No se pudo generar el archivo. Inténtalo nuevamente.')
+    } finally {
+      setGenerandoReporte(false)
+    }
   }
 
   const pendientes = facturas.filter((f) => f.perfiles?.ciudad === ciudadSeleccionada && f.estado === 'pendiente')

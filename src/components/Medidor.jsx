@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { NAVY, GREEN, GREEN_LIGHT, TEXT_MUTED } from '../theme'
-import iconoEnermonedas from '../assets/icono-enermoneda.png'
+import iconoEnermonedas from '../assets/icono-enermoneda.webp'
 
 export default function Medidor({ valor, meta }) {
   const [valorAnimado, setValorAnimado] = useState(0)
