@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const source = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
 const origin = 'https://enerpetrol.test'
-const cacheName = 'enerpetrol-v87-performance'
+const cacheName = 'enerpetrol-v88-chunk-recovery'
 function setup() {
   const handlers = {}
   const entries = new Map()
@@ -76,9 +76,26 @@ test('assets con hash reutilizan caché y no guardan HTML devuelto por error', a
 })
 test('activación conserva cachés ajenas y la versión inmediatamente anterior', async () => {
   const h = setup()
-  for (const name of ['enerpetrol-v84', 'enerpetrol-v85', cacheName, 'other-app']) h.cache(name)
+  for (const name of ['enerpetrol-v85', 'enerpetrol-v87-performance', cacheName, 'other-app']) h.cache(name)
   let pending
   h.handlers.activate({ waitUntil(p) { pending = p } })
   await pending
-  assert.deepEqual([...h.entries.keys()], ['enerpetrol-v85', cacheName, 'other-app'])
+  assert.deepEqual([...h.entries.keys()], ['enerpetrol-v87-performance', cacheName, 'other-app'])
+})
+
+test('consulta de versión evita el service worker; no reemplaza shell ni sesión', async () => {
+  const h = setup()
+  assert.equal(h.dispatch('/?__enerpetrol_version_check=1234', { mode: 'cors' }), undefined)
+  assert.equal(h.calls.length, 0)
+  assert.equal(h.entries.size, 0)
+})
+test('recupera assets de versión anterior sin guardar la respuesta 404', async () => {
+  const h = setup()
+  const old = h.response('old module', 'application/javascript')
+  await h.cache('enerpetrol-v87-performance').put('/assets/VistaAdmin-abcdefgh.js', old)
+  assert.equal((await h.dispatch('/assets/VistaAdmin-abcdefgh.js', { mode: 'cors' })).body, 'old module')
+  assert.equal(h.calls.length, 0)
+  h.setResponder(async () => ({ ...h.response('404', 'text/plain'), ok: false }))
+  assert.equal((await h.dispatch('/assets/VistaAdmin-ijklmnop.js', { mode: 'cors' })).ok, false)
+  assert.equal(await h.cache(cacheName).match('/assets/VistaAdmin-ijklmnop.js'), undefined)
 })

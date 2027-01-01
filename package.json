@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test supabase/functions/leer-factura-ocr/auth.test.js src/utils/facturas.test.js src/utils/estaciones.test.js tests/sw.test.js"
+    "test": "node --test supabase/functions/leer-factura-ocr/auth.test.js src/utils/facturas.test.js src/utils/estaciones.test.js tests/sw.test.js tests/chunkRecovery.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

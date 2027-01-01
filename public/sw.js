@@ -1,7 +1,7 @@
-const CACHE_NAME = 'enerpetrol-v87-performance'
+const CACHE_NAME = 'enerpetrol-v88-chunk-recovery'
 // Mantener la caché de la versión publicada anterior únicamente para archivos
 // con hash que pueda necesitar una pestaña que siga abierta durante el cambio.
-const PREVIOUS_CACHE = 'enerpetrol-v85'
+const PREVIOUS_CACHE = 'enerpetrol-v87-performance'
 const SHELL = ['/', '/manifest.json']
 const ESTATICOS = new Set(['/manifest.json', '/icon-192.png', '/icon-512.png'])
 const ASSET_HASH = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css|webp|png|jpg|jpeg|svg|woff2?|avif)$/i
