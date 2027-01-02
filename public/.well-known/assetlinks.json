@@ -1,8 +1,17 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.vercel.enerpetrol_app.twa",
-        "sha256_cert_fingerprints": ["A2:4B:91:C1:39:A1:5D:BB:67:74:1D:C7:27:C3:28:E6:9E:07:35:9D:05:B1:AB:2B:C0:6E:A4:E4:99:15:08:8A"]
-      }
-    }]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.enerpetrol_app.twa",
+      "sha256_cert_fingerprints": [
+        "A2:4B:91:C1:39:A1:5D:BB:67:74:1D:C7:27:C3:28:E6:9E:07:35:9D:05:B1:AB:2B:C0:6E:A4:E4:99:15:08:8A",
+        "C0:06:E1:CC:8A:66:AB:1A:A9:6B:DE:B7:C7:F7:DD:89:A7:6E:EC:AD:E7:CF:6A:CE:6F:10:D7:48:8A:44:22:61",
+        "C7:85:01:D9:A8:1C:B4:B9:A6:32:2C:4B:E9:6E:0A:CC:B5:ED:A2:D6:C7:15:8F:2E:09:CF:9C:BD:4F:05:19:C0",
+        "F0:51:FE:E5:CD:DA:9D:9B:69:92:E3:BC:62:98:AD:55:C5:74:44:AE:75:1C:35:6E:C7:33:7D:78:BF:49:B5:61"
+      ]
+    }
+  }
+]
